@@ -1,9 +1,15 @@
 {% extends 'base.html' %}{% block title %}{{ t('My orders') }}{% endblock %}{% block body %}<div class="mob" style="max-width:860px">
 <div class="page-head"><div><h1>{{ t('My orders') }}</h1><div class="sub">Status updates as the factory approves, invoices and dispatches.</div></div></div>
-<div class="tablewrap"><table><tr><th>Order</th><th>Date</th><th>{{ t('Customer') }}</th><th class="n">Pkts</th><th class="n">Value</th><th>Status</th></tr>
-{% for o in orders %}<tr><td><b>{{ o.number }}</b></td><td>{{ o.date }}</td><td>{{ o.customer }}</td><td class="n">{{ o.pkts }}</td>
-<td class="n">{{ money(o.value) }}</td><td><span class="badge b-{{ o.status }}">{{ o.status|replace('_',' ')|lower }}</span>{% if o.inv %}<div class="muted">{{ o.inv }}</div>{% endif %}</td></tr>
-{% else %}<tr><td colspan="6" class="empty-state">No orders yet — tap <b>New order</b> to book one.</td></tr>{% endfor %}</table></div>
+{% if me %}<div class="card" style="background:linear-gradient(135deg,rgba(255,154,31,.12),rgba(255,46,126,.10));">
+<div style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap"><div style="font-size:2rem">{{ ['🥇','🥈','🥉'][rank-1] if rank and rank<=3 else '🎯' }}</div>
+<div style="flex:1"><div class="muted">{{ t("This month's target") }} · rank {{ rank }} of {{ nstats }}</div><div style="font-size:1.5rem;font-weight:800">{{ money(me.sales) }} <span class="muted" style="font-size:.95rem;font-weight:500">of {{ money(me.target) if me.target else 'no target' }}</span></div></div>
+{% if me.target %}<div style="font-size:1.8rem;font-weight:800">{{ me.pct }}%</div>{% endif %}</div>
+{% if me.target %}<div class="prog" style="margin-top:.7rem"><i style="width:{{ [me.pct,100]|min }}%"></i></div>
+<div class="muted" style="margin-top:.4rem">{% if me.pct >= 100 %}🎉 Target smashed!{% else %}{{ money(me.target - me.sales) }} to go · {{ me.shops }} shops billed · {{ me.orders }} orders this month{% endif %}</div>{% endif %}</div>{% endif %}
+<div class="tablewrap"><table><tr><th>{{ t('Customer') }} / order</th><th class="n">Value</th><th>Status</th></tr>
+{% for o in orders %}<tr><td><b>{{ o.customer }}</b><div class="muted">{{ o.number }} · {{ o.date }} · {{ o.pkts }} pkt</div></td>
+<td class="n"><b>{{ money(o.value) }}</b></td><td><span class="badge b-{{ o.status }}">{{ o.status|replace('_',' ')|lower }}</span>{% if o.inv %}<div class="muted">{{ o.inv }}</div>{% endif %}</td></tr>
+{% else %}<tr><td colspan="3" class="empty-state">No orders yet — tap <b>New order</b> to book one.</td></tr>{% endfor %}</table></div>
 <h2>{{ t('Customer-wise sales (invoiced)') }}</h2>
 <div class="tablewrap"><table><tr><th>{{ t('Customer') }}</th><th class="n">Invoices</th><th class="n">Packets</th><th class="n">Taxable value</th></tr>
 {% for r in by_customer %}<tr><td>{{ r.name }}</td><td class="n">{{ r.n }}</td><td class="n">{{ r.pkts }}</td><td class="n">{{ money(r.taxable) }}</td></tr>

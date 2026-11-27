@@ -501,7 +501,22 @@ def edit_order_line(conn, user_id, line_id, qty, rate_paise):
                "new": {"qty": qty, "rate": rate_paise}})
 
 
-def approve_order(conn, user_id, order_id):
+def credit_check(conn, order_id):
+    """Would this order push the customer past their credit limit?
+    exposure = unpaid invoices + approved/invoiced-but-unbilled orders + this order (with GST)."""
+    o, _ = get_order(conn, order_id)
+    limit = conn.execute("SELECT credit_limit_paise FROM customers WHERE id=?", (o["customer_id"],)).fetchone()[0]
+    outstanding = customer_outstanding(conn, o["customer_id"])
+    pending = 0
+    for r in conn.execute("SELECT id FROM orders WHERE customer_id=? AND status='APPROVED' AND id<>?", (o["customer_id"], order_id)):
+        pending += tax_preview(conn, r["id"])["total"]
+    this = tax_preview(conn, order_id)["total"]
+    after = outstanding + pending + this
+    return {"limit": limit, "outstanding": outstanding, "pending": pending, "this": this, "after": after,
+            "over": bool(limit) and after > limit, "headroom": (limit - outstanding - pending) if limit else None}
+
+
+def approve_order(conn, user_id, order_id, credit_override=None):
     with tx(conn):
         o, _ = get_order(conn, order_id)
         if o["status"] not in ("SUBMITTED", "ON_HOLD"):
@@ -511,6 +526,13 @@ def approve_order(conn, user_id, order_id):
             msg = "; ".join(f"{c['line']['name']}: short by {c['shortage']} pkt (available {c['available']})"
                             for c in short)
             raise BusinessError("Insufficient finished-goods stock - " + msg)
+        cr = credit_check(conn, order_id)
+        if cr["over"]:
+            if not credit_override:
+                raise BusinessError(f"Credit limit exceeded: {o['customer']} would owe {fmt_money(cr['after'])} "
+                                    f"against a limit of {fmt_money(cr['limit'])}. Give an override reason to approve anyway.")
+            audit(conn, user_id, "CREDIT_OVERRIDE", "order", order_id,
+                  {"reason": credit_override, "limit": cr["limit"], "after": cr["after"]})
         conn.execute("UPDATE orders SET status='APPROVED' WHERE id=?", (order_id,))
         audit(conn, user_id, "APPROVE", "order", order_id)
 
@@ -676,4 +698,122 @@ def production_plan(conn):
         except BusinessError:
             batches = None
         out.append({"item": it, "pending": r["q"], "on_hand": on_hand, "short": short, "batches": batches})
+    return out
+
+
+# ---------------------------------------------------------------- batch traceability (recall)
+def batch_trace(conn, batch_no):
+    """Where did a finished-goods batch come from and where did it go?"""
+    run = conn.execute("""SELECT r.*, i.name product FROM production_runs r JOIN items i ON i.id=r.product_id
+                           WHERE r.batch_no=?""", (batch_no,)).fetchone()
+    moves = conn.execute("""SELECT m.*, i.name item FROM stock_moves m JOIN items i ON i.id=m.item_id
+                             WHERE m.batch_no=? ORDER BY m.date, m.id""", (batch_no,)).fetchall()
+    if not moves:
+        raise BusinessError(f"No stock movements for batch {batch_no}")
+    shipments = conn.execute(
+        """SELECT inv.id invoice_id, inv.number, inv.date, inv.status, c.name customer, c.phone, c.state_name,
+                  -SUM(m.qty_base) qty
+             FROM stock_moves m JOIN invoices inv ON inv.id=m.source_id JOIN customers c ON c.id=inv.customer_id
+            WHERE m.batch_no=? AND m.source_type='INVOICE' GROUP BY inv.id ORDER BY inv.date""", (batch_no,)).fetchall()
+    returned = conn.execute("SELECT COALESCE(SUM(qty_base),0) FROM stock_moves WHERE batch_no=? AND move_type='SALE_RETURN'",
+                            (batch_no,)).fetchone()[0]
+    materials = []
+    if run:
+        for pl in conn.execute(
+                """SELECT pl.*, it.name, it.base_unit, it.stock_unit, it.carton_qty FROM production_lines pl
+                     JOIN items it ON it.id=pl.item_id WHERE pl.run_id=?""", (run["id"],)).fetchall():
+            buys = conn.execute(
+                """SELECT DISTINCT p.number, p.date, s.name FROM purchase_lines l JOIN purchases p ON p.id=l.purchase_id
+                     JOIN suppliers s ON s.id=p.supplier_id WHERE l.item_id=? AND p.date<=? ORDER BY p.date DESC, p.id DESC""",
+                (pl["item_id"], run["date"])).fetchall()
+            m = dict(pl)
+            m["recent"] = [f"{b['number']} · {b['name']} · {b['date']}" for b in buys[:3]]
+            m["older"] = max(0, len(buys) - 3)
+            materials.append(m)
+    on_hand = sum(m["qty_base"] for m in moves)
+    return {"run": run, "moves": moves, "shipments": shipments, "on_hand": on_hand, "returned": returned,
+            "materials": materials, "expiry": moves[0]["expiry_date"]}
+
+
+def all_batches(conn):
+    return conn.execute(
+        """SELECT m.batch_no, MIN(m.expiry_date) expiry, i.name product, SUM(m.qty_base) on_hand,
+                  SUM(CASE WHEN m.move_type IN ('PROD_OUTPUT','OPENING') THEN m.qty_base ELSE 0 END) made,
+                  COUNT(DISTINCT CASE WHEN m.source_type='INVOICE' THEN m.source_id END) invoices
+             FROM stock_moves m JOIN items i ON i.id=m.item_id
+            WHERE i.kind='FG' AND m.batch_no IS NOT NULL GROUP BY m.batch_no ORDER BY MIN(m.date) DESC, m.batch_no DESC""").fetchall()
+
+
+# ---------------------------------------------------------------- salesman targets
+def salesman_stats(conn, month=None):
+    """Invoiced taxable value per salesman for a month vs their monthly target."""
+    month = month or today()[:7]
+    rows = []
+    for u in conn.execute("SELECT * FROM users WHERE role='salesman' AND active=1 ORDER BY full_name"):
+        r = conn.execute(
+            """SELECT COALESCE(SUM(i.taxable_paise),0) sales, COUNT(DISTINCT i.id) n,
+                      COUNT(DISTINCT i.customer_id) shops
+                 FROM invoices i JOIN orders o ON o.id=i.order_id
+                WHERE o.salesman_id=? AND i.status='POSTED' AND substr(i.date,1,7)=?""", (u["id"], month)).fetchone()
+        orders = conn.execute("SELECT COUNT(*) FROM orders WHERE salesman_id=? AND substr(date,1,7)=?",
+                              (u["id"], month)).fetchone()[0]
+        target = u["monthly_target_paise"]
+        rows.append({"id": u["id"], "name": u["full_name"], "sales": r["sales"], "invoices": r["n"], "shops": r["shops"],
+                     "orders": orders, "target": target, "pct": mul_div(r["sales"], 100, target) if target else None})
+    rows.sort(key=lambda x: -x["sales"])
+    return month, rows
+
+
+# ---------------------------------------------------------------- notifications
+def alerts(conn, role, user_id=None):
+    """Things that need someone's attention, for the bell in the top bar."""
+    out = []
+
+    def add(level, icon, title, sub, url):
+        out.append({"level": level, "icon": icon, "title": title, "sub": sub, "url": url})
+
+    if role in ("admin", "owner"):
+        for o in conn.execute("""SELECT o.id, o.number, c.name, o.status FROM orders o JOIN customers c ON c.id=o.customer_id
+                                  WHERE o.status IN ('SUBMITTED','ON_HOLD') ORDER BY o.id"""):
+            short = any(x["shortage"] for x in stock_check(conn, o["id"]))
+            if o["status"] == "SUBMITTED":
+                add("warning", "🧾", f"{o['number']} waiting for approval", o["name"] + (" · stock short" if short else ""), f"/orders/{o['id']}")
+            elif not short:
+                add("good", "✅", f"{o['number']} can now be approved", f"{o['name']} · stock is available again", f"/orders/{o['id']}")
+        for i in conn.execute("""SELECT i.id, i.number, i.date, c.name FROM invoices i JOIN customers c ON c.id=i.customer_id
+                                  WHERE i.status='POSTED' AND julianday(?) - julianday(i.date) > 30""", (today(),)):
+            due = invoice_outstanding(conn, i["id"])
+            if due > 0:
+                add("critical", "⏰", f"{i['name']} overdue {fmt_money(due)}", f"{i['number']} from {i['date']}", f"/invoices/{i['id']}")
+        for c in conn.execute("SELECT * FROM customers WHERE credit_limit_paise>0"):
+            o = customer_outstanding(conn, c["id"])
+            if o > c["credit_limit_paise"]:
+                add("critical", "💳", f"{c['name']} over credit limit", f"owes {fmt_money(o)} · limit {fmt_money(c['credit_limit_paise'])}", "/payments")
+        for i in conn.execute("SELECT id, number FROM invoices WHERE status='POSTED' AND dispatched_on IS NULL"):
+            add("warning", "🚚", f"{i['number']} not dispatched yet", "goods still in the factory", f"/invoices/{i['id']}")
+    if role in ("production", "admin", "owner"):
+        for it, q in low_stock(conn):
+            add("critical", "📦", f"Low stock: {it['name']}", f"{fmt_qty(q, it)} left · reorder at {fmt_qty(it['reorder_level'], it)}",
+                "/purchases" if role != "owner" else "/stock")
+        for p in production_plan(conn):
+            if p["short"]:
+                add("warning", "🏭", f"Make {p['batches']} batch(es) of {p['item']['name']}", f"{p['short']} pkt short for pending orders", "/production")
+        for b in conn.execute("""SELECT batch_no, MIN(expiry_date) e, SUM(qty_base) q FROM stock_moves m JOIN items i ON i.id=m.item_id
+                                  WHERE i.kind='FG' AND expiry_date IS NOT NULL GROUP BY batch_no
+                                 HAVING SUM(qty_base)>0 AND julianday(MIN(expiry_date)) - julianday(?) <= 30""", (today(),)):
+            add("warning", "⌛", f"Batch {b['batch_no']} expires {b['e']}", f"{b['q']} pkt still in stock", f"/trace?batch={b['batch_no']}")
+    if role in ("owner", "production", "admin"):
+        for r in conn.execute("""SELECT id, number, yield_variance_bp FROM production_runs WHERE status='POSTED' AND yield_flagged=1
+                                  AND julianday(?) - julianday(date) <= 7 ORDER BY id DESC LIMIT 5""", (today(),)):
+            add("warning", "⚠", f"{r['number']} yield {r['yield_variance_bp'] / 100:+.2f}%", "beyond tolerance", f"/production/{r['id']}")
+    if role == "salesman":
+        month, rows = salesman_stats(conn)
+        me = next((r for r in rows if r["id"] == user_id), None)
+        if me and me["target"]:
+            add("good" if (me["pct"] or 0) >= 100 else "warning", "🎯", f"{me['pct']}% of this month's target",
+                f"{fmt_money(me['sales'])} of {fmt_money(me['target'])}", "/sales/mine")
+        for o in conn.execute("SELECT id, number, status FROM orders WHERE salesman_id=? AND status IN ('ON_HOLD','REJECTED') ORDER BY id DESC LIMIT 5", (user_id,)):
+            add("warning", "⏸" if o["status"] == "ON_HOLD" else "✕", f"{o['number']} {o['status'].replace('_', ' ').lower()}", "check with the factory", "/sales/mine")
+    order = {"critical": 0, "warning": 1, "good": 2}
+    out.sort(key=lambda a: order[a["level"]])
     return out

@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   full_name     TEXT NOT NULL,
   role          TEXT NOT NULL CHECK (role IN ('salesman','admin','production','accountant','owner')),
-  active        INTEGER NOT NULL DEFAULT 1
+  active        INTEGER NOT NULL DEFAULT 1,
+  monthly_target_paise INTEGER NOT NULL DEFAULT 0   -- salesman sales target (taxable value)
 );
 
 CREATE TABLE IF NOT EXISTS items (
@@ -46,7 +47,8 @@ CREATE TABLE IF NOT EXISTS customers (
   state_name  TEXT NOT NULL,
   address     TEXT,
   phone       TEXT,
-  salesman_id INTEGER REFERENCES users(id)
+  salesman_id INTEGER REFERENCES users(id),
+  credit_limit_paise INTEGER NOT NULL DEFAULT 0   -- 0 = no limit
 );
 
 -- Optional customer-specific price (overrides item list price).

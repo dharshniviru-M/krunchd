@@ -8,7 +8,10 @@
 <div class="row"><div><label>Amount (₹)</label><input name="amount" required inputmode="decimal"></div><div><label>Date</label><input type="date" name="date" value="{{ today }}"></div></div>
 <div class="row"><div><label>Mode</label><select name="mode"><option>UPI</option><option>CASH</option><option>NEFT</option><option>CHEQUE</option></select></div><div><label>Reference</label><input name="reference"></div></div>
 <p><button>{{ icon('check', 16) }} Save payment</button></p></form>
-<div class="card"><h2>Outstanding by customer</h2><table class="plain">{% for c,o in outs %}<tr><td>{{ c.name }}</td><td class="n">{% if o>0 %}<b class="flag">{{ money(o) }}</b>{% else %}<span class="ok">{{ money(o) }}</span>{% endif %}</td></tr>{% endfor %}</table></div></div>
+<div class="card"><h2>Outstanding by customer</h2><table class="plain">{% for c,o in outs %}<tr><td>{{ c.name }}{% if c.credit_limit_paise %}<div class="muted">limit {{ money(c.credit_limit_paise) }}{% if o > c.credit_limit_paise %} · <span class="flag">over</span>{% endif %}</div>{% endif %}</td>
+<td class="n">{% if o>0 %}<b class="flag">{{ money(o) }}</b>{% else %}<span class="ok">{{ money(o) }}</span>{% endif %}</td>
+<td class="n">{% if reminders.get(c.id) %}<a class="btn sec" style="padding:.35rem .65rem;font-size:.8rem" target="_blank" rel="noopener" href="https://wa.me/{{ ('91'+c.phone) if c.phone else '' }}?text={{ reminders[c.id]|urlencode }}" title="Send WhatsApp reminder">💬 Remind</a>{% endif %}</td></tr>{% endfor %}</table>
+<p class="muted">💬 Remind opens WhatsApp with a polite message listing every unpaid invoice. You press send.</p></div></div>
 <h2>Receipts</h2><div class="tablewrap"><table><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Invoice</th><th>Mode</th><th>Ref</th><th class="n">Amount</th></tr>
 {% for p in pays %}<tr><td>{{ p.number }}</td><td>{{ p.date }}</td><td>{{ p.customer }}</td><td>{{ p.inv or 'On account' }}</td><td>{{ p.mode }}</td><td>{{ p.reference or '' }}</td><td class="n"><b>{{ money(p.amount_paise) }}</b></td></tr>
 {% else %}<tr><td colspan="7" class="muted">No receipts yet</td></tr>{% endfor %}</table></div>

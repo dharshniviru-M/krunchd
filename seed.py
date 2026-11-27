@@ -86,6 +86,9 @@ def seed(conn):
                 ("Distributor B", "DISTRIBUTOR", "29AAAPD2222B1Z2", "29", "Karnataka", "KR Market, Bengaluru", "9000000002", ids["salesman_b"]),
                 ("Retailer C (unregistered)", "RETAILER", None, "33", "Tamil Nadu", "Thillai Nagar, Trichy", "9000000003", ids["salesman_a"]),
             ])
+        conn.execute("UPDATE users SET monthly_target_paise=? WHERE role='salesman'", (10_000_000,))   # Rs 1,00,000 / month
+        conn.execute("UPDATE customers SET credit_limit_paise=? WHERE ctype='RETAILER'", (2_500_000,))  # Rs 25,000
+        conn.execute("UPDATE customers SET credit_limit_paise=? WHERE ctype='DISTRIBUTOR'", (10_000_000,))  # Rs 1,00,000
         conn.execute("INSERT INTO suppliers(name,gstin,state_code,phone) VALUES (?,?,?,?)",
                      ("Sri Lakshmi Flour Mills", "33AAACL3333C1Z3", "33", "9000000010"))
         conn.execute("INSERT INTO suppliers(name,gstin,state_code,phone) VALUES (?,?,?,?)",

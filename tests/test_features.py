@@ -79,3 +79,56 @@ def test_repeat_last_order_data(cl):
     login(cl, "salesman_a")
     page = cl.get("/sales/new").data
     assert b"SO/2026-27/0001" in page and b"Repeat last order" in page
+
+
+def test_credit_limit_blocks_and_override_is_audited(cl):
+    login(cl, "admin")
+    conn = connect(cl.application.config["DB"])
+    conn.execute("UPDATE customers SET credit_limit_paise=500000 WHERE name='Retailer A'")   # Rs 5,000; owes 3,875
+    login(cl, "salesman_a")
+    oid = cl.post("/api/orders", json={"customer_id": 1, "lines": [{"item_id": 6, "qty": 40}]}).get_json()["id"]   # 3,875 + 2,100 > 5,000
+    login(cl, "admin")
+    page = cl.get(f"/orders/{oid}").data
+    assert b"Over limit" in page and b"credit_override" in page
+    cl.post(f"/orders/{oid}", data={"action": "approve"})
+    assert conn.execute("SELECT status FROM orders WHERE id=?", (oid,)).fetchone()[0] == "SUBMITTED"
+    cl.post(f"/orders/{oid}", data={"action": "approve", "credit_override": "owner approved"})
+    assert conn.execute("SELECT status FROM orders WHERE id=?", (oid,)).fetchone()[0] == "APPROVED"
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action='CREDIT_OVERRIDE'").fetchone()[0] == 1
+
+
+def test_alerts_by_role(cl):
+    login(cl, "admin")
+    titles = [a["title"] for a in cl.get("/api/alerts").get_json()["alerts"]]
+    assert any("waiting for approval" in t for t in titles)
+    login(cl, "production")
+    titles = [a["title"] for a in cl.get("/api/alerts").get_json()["alerts"]]
+    assert any("Make 1 batch" in t for t in titles) and not any("approval" in t for t in titles)
+    login(cl, "salesman_a")
+    titles = [a["title"] for a in cl.get("/api/alerts").get_json()["alerts"]]
+    assert any("target" in t for t in titles)
+
+
+def test_batch_trace_recall(cl):
+    login(cl, "accountant")
+    page = cl.get("/trace?batch=OPENING").data            # opening batch shipped first (FEFO)
+    assert b"Retailer A" in page and b"INV/2026-27/0001" in page
+    page = cl.get("/trace?batch=MUR200-20261127-0001").data
+    assert b"RUN/2026-27/0001" in page and b"Sri Lakshmi Flour Mills" in page
+    assert cl.get("/trace").status_code == 200
+
+
+def test_targets_and_leaderboard(cl):
+    login(cl, "admin")
+    cl.post("/settings", data={"action": "targets", "target_1": "15000", "target_2": "20000"})
+    d = cl.get("/api/dashboard?range=30d&today=2026-11-27").get_json()["leaderboard"]
+    a = next(r for r in d["rows"] if r["name"] == "Salesman A")
+    assert a["target"] == 1_500_000 and a["sales"] == 750_000 and a["pct"] == 50
+    login(cl, "salesman_a")
+    assert b"50%" in cl.get("/sales/mine").data
+
+
+def test_whatsapp_reminder_link(cl):
+    login(cl, "admin")
+    page = cl.get("/payments").data.decode()
+    assert "wa.me/919000000001" in page and "Remind" in page and "INV/2026-27/0001%20dated" in page

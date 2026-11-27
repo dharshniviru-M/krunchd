@@ -5,7 +5,14 @@
 {{ o.state_name }} ({{ o.state_code }}){% if o.remarks %}<p class="muted">Remarks: {{ o.remarks }}</p>{% endif %}</div>
 <div class="card"><div class="muted">Tax if invoiced</div><h2 style="margin:.2rem 0">{{ 'Intra-state → CGST + SGST' if tax.intra else 'Inter-state → IGST' }}</h2>
 <table class="plain" style="margin:0"><tr><td>Taxable</td><td class="n">{{ money(tax.taxable) }}</td></tr>{% if tax.intra %}<tr><td>CGST</td><td class="n">{{ money(tax.cgst) }}</td></tr><tr><td>SGST</td><td class="n">{{ money(tax.sgst) }}</td></tr>{% else %}<tr><td>IGST</td><td class="n">{{ money(tax.igst) }}</td></tr>{% endif %}
-<tr><th>Total</th><th class="n">{{ money(tax.total) }}</th></tr></table></div></div>
+<tr><th>Total</th><th class="n">{{ money(tax.total) }}</th></tr></table></div>
+<div class="card"><div class="muted">Credit check</div>{% if credit.limit %}
+<h2 style="margin:.2rem 0">{% if credit.over %}<span class="flag">✕ Over limit</span>{% else %}<span class="ok">✓ Within limit</span>{% endif %}</h2>
+<table class="plain" style="margin:0"><tr><td>Credit limit</td><td class="n">{{ money(credit.limit) }}</td></tr><tr><td>Already owes</td><td class="n">{{ money(credit.outstanding) }}</td></tr>
+{% if credit.pending %}<tr><td>Approved, not invoiced</td><td class="n">{{ money(credit.pending) }}</td></tr>{% endif %}<tr><td>This order (with GST)</td><td class="n">{{ money(credit.this) }}</td></tr>
+<tr><th>Would owe</th><th class="n {{ 'flag' if credit.over }}">{{ money(credit.after) }}</th></tr></table>
+<div class="prog" style="margin-top:.6rem"><i style="width:{{ [100, (credit.after*100/credit.limit)|int]|min }}%;{{ 'background:var(--crit)' if credit.over }}"></i></div>
+{% else %}<h2 style="margin:.2rem 0">No credit limit set</h2><p class="muted">Set one under Masters → Customers.</p>{% endif %}</div></div>
 {% set editable = o.status in ('SUBMITTED','ON_HOLD') and g.user.role=='admin' %}
 <form method="post">
 <h2>Lines &amp; stock check</h2>
@@ -20,7 +27,9 @@
 {% if editable %}
 {% if ns.short %}<div class="flash error">{{ icon('alert', 18) }}<div>Finished-goods stock does not cover this order (shortage {{ ns.short }} pkt), so approval is blocked.
 Reduce the quantity to what is available, hold it until production posts a run, or reject.</div></div>{% endif %}
-<div class="card noprint"><div class="row" style="align-items:center">
+{% if credit.over %}<div class="flash error">{{ icon('alert', 18) }}<div>This order takes <b>{{ o.customer }}</b> past the credit limit by {{ money(credit.after - credit.limit) }}.
+Collect payment first, or type an override reason below (it is written to the audit log).</div></div>{% endif %}
+<div class="card noprint">{% if credit.over %}<label>Credit override reason (needed to approve)</label><input name="credit_override" placeholder="e.g. owner approved, cheque received" style="width:100%;margin-bottom:.8rem">{% endif %}<div class="row" style="align-items:center">
 <button name="action" value="approve_invoice" {{ 'disabled' if ns.short }}>{{ icon('check', 16) }} Approve &amp; raise GST invoice</button>
 <button name="action" value="approve" class="sec" {{ 'disabled' if ns.short }}>Approve only</button>
 <button name="action" value="save" class="sec">Save edits</button>

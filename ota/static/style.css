@@ -190,3 +190,55 @@ form.inline{display:inline}
 .langsw a.on{background:#fff;color:var(--ink);font-weight:700}
 @media print{.side,.topbar,.noprint,.toasts{display:none!important}.shell{display:block}.content{padding:0}}
 .lastord[hidden],[hidden]{display:none!important}
+
+/* ---------- notifications bell */
+.bellwrap{position:relative}
+.bell{position:relative;background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);padding:.5rem;border-radius:12px}
+.bell:hover{transform:none;background:var(--surface2);box-shadow:var(--shadow)}
+.dotn{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--grad);color:#fff;font-size:.7rem;font-weight:800;display:grid;place-items:center;border:2px solid var(--bg)}
+.bell.ring .ic{animation:ring .9s ease 1}
+@keyframes ring{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-4deg)}}
+.bellpanel{position:absolute;right:0;top:calc(100% + .5rem);width:min(380px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-lg);overflow:hidden;z-index:60}
+.bph{display:flex;justify-content:space-between;align-items:center;padding:.8rem 1rem;border-bottom:1px solid var(--line)}
+.bellpanel ul{list-style:none;margin:0;padding:.35rem;max-height:60vh;overflow:auto}
+.bellpanel li a{display:flex;gap:.7rem;padding:.6rem .65rem;border-radius:12px;color:var(--ink);text-decoration:none;align-items:flex-start}
+.bellpanel li a:hover{background:var(--surface2)}
+.bellpanel .bi{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;font-size:.95rem}
+.bellpanel .critical .bi{background:var(--crit-bg)}.bellpanel .warning .bi{background:var(--warn-bg)}.bellpanel .good .bi{background:var(--good-bg)}
+.bellpanel b{font-size:.88rem;display:block}.bellpanel small{color:var(--ink2);font-size:.78rem}
+.bellpanel .none{padding:2rem 1rem;text-align:center;color:var(--ink2)}
+
+/* ---------- progress / leaderboard / trace */
+.prog{height:12px;border-radius:999px;background:var(--line2);overflow:hidden}
+.prog i{display:block;height:100%;border-radius:999px;background:var(--grad);transition:width .8s ease}
+.board{list-style:none;margin:0;padding:0}
+.board li{display:grid;grid-template-columns:2rem 1fr auto;gap:.3rem .7rem;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--line2)}
+.board .rk{font-weight:800;font-size:1.05rem;text-align:center}
+.board .prog{grid-column:2/4;height:8px}
+.timeline{list-style:none;margin:0;padding:0 0 0 1.1rem;border-left:2px solid var(--line)}
+.timeline li{position:relative;padding:.2rem 0 1rem .9rem}
+.timeline li::before{content:"";position:absolute;left:-1.55rem;top:.45rem;width:12px;height:12px;border-radius:50%;background:var(--surface);border:3px solid var(--brand2)}
+.timeline li.out::before{border-color:var(--info-ink)}.timeline li.ret::before{border-color:var(--good)}
+
+/* ---------- dark mode (selected, not auto-inverted) */
+.only-dark{display:none}
+[data-theme=dark] .only-dark{display:inline}[data-theme=dark] .only-light{display:none}
+[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#0e0d15; --surface:#18161f; --surface2:#201e2a; --ink:#efedf7; --ink2:#a5a1ba; --ink3:#7c7894;
+  --line:#2b2838; --line2:#24212f; --side:#0a0910; --side2:#1a1824;
+  --primary:#ff6a3d; --focus:#ff8a5b;
+  --good-bg:#0f2a16; --good-ink:#5fd47a; --warn-bg:#2e2307; --warn-ink:#f5c451; --crit-bg:#341315; --crit-ink:#ff8b85;
+  --info-bg:#132241; --info-ink:#8db4ff;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.25); --shadow-lg:0 12px 40px rgba(0,0,0,.5);
+}
+[data-theme=dark] .topbar{background:rgba(14,13,21,.85)}
+[data-theme=dark] tbody tr:hover>td,[data-theme=dark] table tr:hover>td{background:#1d1b26}
+[data-theme=dark] .bar{background:rgba(24,22,31,.92)}
+[data-theme=dark] .prod.has{background:#241713}
+[data-theme=dark] .lastord{background:linear-gradient(90deg,#2a1a12,var(--surface));border-color:#5a3424}
+[data-theme=dark] .cmdk li.sel a,[data-theme=dark] .cmdk li a:hover{background:#2a1a14}
+[data-theme=dark] .login .formside{background:var(--bg)}
+[data-theme=dark] .b-ON_HOLD{background:#3a2210;color:#ffb27a}[data-theme=dark] .b-INVOICED{background:#241d45;color:#b9a6ff}
+[data-theme=dark] .flash{border-color:transparent}
+[data-theme=dark] input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8)}

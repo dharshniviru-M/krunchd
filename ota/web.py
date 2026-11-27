@@ -29,6 +29,7 @@ NAV = [  # (group, endpoint, label, icon, roles)
     ("Make", "runs", "Production", "factory", {"production", "admin", "owner"}),
     ("Make", "boms", "Recipes (BOM)", "recipe", {"production", "admin"}),
     ("Make", "stock", "Stock", "box", {"production", "admin", "accountant", "owner"}),
+    ("Make", "trace", "Batch trace", "search", {"production", "admin", "accountant", "owner"}),
     ("Books", "reports_index", "Reports", "chart", {"admin", "accountant", "owner"}),
     ("Books", "audit", "Audit log", "shield", {"admin", "accountant", "owner"}),
     ("Admin", "masters", "Masters", "users", {"admin"}),
@@ -188,7 +189,10 @@ def create_app(db_path=None):
                  JOIN customers cu ON cu.id=i.customer_id
                 WHERE o.salesman_id=? AND i.status='POSTED' GROUP BY cu.id ORDER BY taxable DESC""",
             (g.user["id"],)).fetchall()
-        return render_template("sales_mine.html", orders=orders, by_customer=by_customer)
+        month, stats = S.salesman_stats(c)
+        me = next((r for r in stats if r["id"] == g.user["id"]), None)
+        rank = [r["id"] for r in stats].index(g.user["id"]) + 1 if me else None
+        return render_template("sales_mine.html", orders=orders, by_customer=by_customer, me=me, rank=rank, nstats=len(stats), month=month)
 
     # ------------------------------------------------------------ admin: orders
     @app.route("/orders")
@@ -222,10 +226,10 @@ def create_app(db_path=None):
                                       parse_rupees(request.form[f"rate_{l['id']}"]))
                 flash("Order updated")
             elif act == "approve":
-                S.approve_order(c, g.user["id"], oid)
+                S.approve_order(c, g.user["id"], oid, request.form.get("credit_override") or None)
                 flash("Order approved")
             elif act == "approve_invoice":
-                S.approve_order(c, g.user["id"], oid)
+                S.approve_order(c, g.user["id"], oid, request.form.get("credit_override") or None)
                 inv = S.raise_invoice(c, g.user["id"], oid, request.form.get("date") or None)
                 flash("Approved and invoiced")
                 return redirect(url_for("invoice_detail", iid=inv))
@@ -242,7 +246,7 @@ def create_app(db_path=None):
         o, lines = S.get_order(c, oid)
         inv = c.execute("SELECT * FROM invoices WHERE order_id=?", (oid,)).fetchone()
         return render_template("order_detail.html", o=o, lines=lines, check=S.stock_check(c, oid),
-                               tax=S.tax_preview(c, oid), inv=inv)
+                               tax=S.tax_preview(c, oid), inv=inv, credit=S.credit_check(c, oid))
 
     # ------------------------------------------------------------ invoices / payments
     @app.route("/invoices")
@@ -306,7 +310,15 @@ def create_app(db_path=None):
         pays = c.execute("""SELECT p.*, cu.name customer, i.number inv FROM payments p JOIN customers cu ON cu.id=p.customer_id
                              LEFT JOIN invoices i ON i.id=p.invoice_id ORDER BY p.id DESC""").fetchall()
         outs = [(cu, S.customer_outstanding(c, cu["id"])) for cu in customers]
-        return render_template("payments.html", customers=customers, open_inv=open_inv, pays=pays, outs=outs)
+        company = S.setting(c, "company_name", "")
+        reminders = {}
+        for cu, o in outs:
+            if o > 0:
+                invs = [(i, d) for i, d in open_inv if i["customer_id"] == cu["id"]]
+                lines = "\n".join(f"• {i['number']} dated {i['date']}: {fmt_money(d)}" for i, d in invs)
+                reminders[cu["id"]] = (f"Vanakkam {cu['name']} 🙏\nGentle reminder from {company}: {fmt_money(o)} is pending.\n"
+                                       f"{lines}\nPlease pay by UPI/NEFT and share the reference. Thank you!")
+        return render_template("payments.html", customers=customers, open_inv=open_inv, pays=pays, outs=outs, reminders=reminders)
 
     # ------------------------------------------------------------ purchases
     @app.route("/purchases", methods=["GET", "POST"])
@@ -483,6 +495,11 @@ def create_app(db_path=None):
                 newp = parse_rupees(f["price"])
                 c.execute("UPDATE items SET sale_price_paise=? WHERE id=?", (newp, it["id"]))
                 S.audit(c, g.user["id"], "EDIT", "item_price", it["id"], {"old": it["sale_price_paise"], "new": newp})
+            elif f["action"] == "credit":
+                cu = c.execute("SELECT * FROM customers WHERE id=?", (int(f["customer_id"]),)).fetchone()
+                new = parse_rupees(f["limit"] or "0")
+                c.execute("UPDATE customers SET credit_limit_paise=? WHERE id=?", (new, cu["id"]))
+                S.audit(c, g.user["id"], "EDIT", "credit_limit", cu["id"], {"old": cu["credit_limit_paise"], "new": new})
             elif f["action"] == "supplier":
                 c.execute("INSERT INTO suppliers(name,gstin,state_code,phone) VALUES (?,?,?,?)",
                           (f["name"], f.get("gstin") or None, f.get("state_code"), f.get("phone")))
@@ -583,6 +600,15 @@ def create_app(db_path=None):
         c = db()
         keys = ["company_name", "company_gstin", "company_address", "company_state", "company_state_code", "company_phone",
                 "company_email", "bank_details", "invoice_footer"]
+        if request.method == "POST" and request.form.get("action") == "targets":
+            for u in c.execute("SELECT * FROM users WHERE role='salesman'").fetchall():
+                if f"target_{u['id']}" in request.form:
+                    new = parse_rupees(request.form[f"target_{u['id']}"] or "0")
+                    if new != u["monthly_target_paise"]:
+                        c.execute("UPDATE users SET monthly_target_paise=? WHERE id=?", (new, u["id"]))
+                        S.audit(c, g.user["id"], "EDIT", "sales_target", u["id"], {"old": u["monthly_target_paise"], "new": new})
+            flash("Targets saved")
+            return redirect(url_for("settings"))
         if request.method == "POST":
             f = request.form
             old = {k: S.setting(c, k, "") for k in keys + ["variance_tolerance_bp"]}
@@ -598,7 +624,7 @@ def create_app(db_path=None):
             return redirect(url_for("settings"))
         vals = {k: S.setting(c, k, "") for k in keys}
         vals["tolerance"] = int(S.setting(c, "variance_tolerance_bp", "300")) / 100
-        users = c.execute("SELECT id, username, full_name, role, active FROM users ORDER BY role, username").fetchall()
+        users = c.execute("SELECT id, username, full_name, role, active, monthly_target_paise FROM users ORDER BY role, username").fetchall()
         return render_template("settings.html", v=vals, users=users)
 
     # ------------------------------------------------------------ global search (Ctrl+K)
@@ -625,6 +651,8 @@ def create_app(db_path=None):
                 for r in c.execute("""SELECT r.id, r.number, r.batch_no, r.date FROM production_runs r
                                       WHERE r.number LIKE ? OR r.batch_no LIKE ? ORDER BY r.id DESC LIMIT 5""", (like, like)):
                     res.append({"kind": "run", "title": r["number"], "sub": f"batch {r['batch_no']} · {r['date']}", "url": url_for("run_detail", rid=r["id"])})
+                    if q.upper() in r["batch_no"].upper():
+                        res.append({"kind": "batch", "title": r["batch_no"], "sub": "trace where this batch went", "url": url_for("trace", batch=r["batch_no"])})
             if "stock" in allowed:
                 for it in c.execute("SELECT id, name, code FROM items WHERE name LIKE ? OR code LIKE ? LIMIT 5", (like, like)):
                     q_, _ = S.balance(c, it["id"])
@@ -657,6 +685,23 @@ def create_app(db_path=None):
         d1, d2 = _range()
         return send_file(io.BytesIO(tally_sales_xml(db(), d1, d2)), mimetype="application/xml",
                          download_name=f"tally_sales_{d1}_{d2}.xml")
+
+
+    # ------------------------------------------------------------ notifications, batch trace
+    @app.route("/api/alerts")
+    @roles("salesman", "admin", "production", "accountant", "owner")
+    def api_alerts():
+        return jsonify(alerts=S.alerts(db(), g.user["role"], g.user["id"]))
+
+    @app.route("/trace")
+    @roles("production", "admin", "accountant", "owner")
+    def trace():
+        c = db()
+        b = request.args.get("batch", "").strip()
+        data = None
+        if b:
+            data = S.batch_trace(c, b)
+        return render_template("trace.html", batch=b, data=data, batches=S.all_batches(c))
 
     return app
 

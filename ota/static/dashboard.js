@@ -129,7 +129,7 @@
     ];
     tiles.forEach(t => {
       const a = el('a', {class: 'kpi', href: t.href}, box);
-      const l = el('div', {class: 'lbl'}, a); el('span', {class: 'ico', 'aria-hidden': 'true', style: t.alert ? {background: '#fde4e3'} : {}}, l, t.ico); l.appendChild(document.createTextNode(t.lbl));
+      const l = el('div', {class: 'lbl'}, a); el('span', {class: 'ico', 'aria-hidden': 'true', style: {}}, l, t.ico); l.appendChild(document.createTextNode(t.lbl));
       const v = el('div', {class: 'val', style: t.alert ? {color: css('--crit-ink')} : {}}, a, t.f(0));
       countUp(v, t.v, t.f);
       el('div', {class: 'meta delta ' + t.d.c}, a, t.d.t);
@@ -168,7 +168,7 @@
         p.style.strokeDasharray = len; p.style.strokeDashoffset = len; p.getBoundingClientRect();
         p.style.transition = 'stroke-dashoffset .9s ease'; p.style.strokeDashoffset = 0;
       }
-      if (n <= 14) data.forEach((d, i) => el('circle', {cx: x(i), cy: y(d[s.key]), r: 4, fill: s.color, stroke: '#fff', 'stroke-width': 2}, svg));
+      if (n <= 14) data.forEach((d, i) => el('circle', {cx: x(i), cy: y(d[s.key]), r: 4, fill: s.color, stroke: css('--surface'), 'stroke-width': 2}, svg));
     });
     // direct labels at the line ends, nudged apart
     const ends = series.map(s => ({s, y: y(data[n - 1][s.key])})).sort((a, b) => a.y - b.y);
@@ -179,7 +179,7 @@
     // crosshair
     const ch = el('g', {style: 'display:none'}, svg);
     const vl = el('line', {y1: m.t, y2: m.t + ih, stroke: css('--ink'), 'stroke-width': 1, opacity: .35}, ch);
-    const dots = series.map(s => el('circle', {r: 5, fill: s.color, stroke: '#fff', 'stroke-width': 2}, ch));
+    const dots = series.map(s => el('circle', {r: 5, fill: s.color, stroke: css('--surface'), 'stroke-width': 2}, ch));
     const ov = el('rect', {x: m.l - 10, y: m.t, width: iw + 20, height: ih, fill: 'transparent', tabindex: 0, 'aria-label': 'Chart: use left and right arrow keys to read each day'}, svg);
     let idx = n - 1;
     function at(i, evt) {
@@ -247,7 +247,7 @@
     const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Cost build-up of one packet'}, box);
     const defs = el('defs', {}, svg);
     const pat = el('pattern', {id: 'hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)'}, defs);
-    el('rect', {width: 6, height: 6, fill: '#e3f6e6'}, pat); el('line', {x1: 0, y1: 0, x2: 0, y2: 6, stroke: css('--good'), 'stroke-width': 2}, pat);
+    el('rect', {width: 6, height: 6, fill: document.documentElement.dataset.theme === 'dark' ? '#0f2a16' : '#e3f6e6'}, pat); el('line', {x1: 0, y1: 0, x2: 0, y2: 6, stroke: css('--good'), 'stroke-width': 2}, pat);
     const total = Math.max(r.sale_price, r.per_packet) || 1, sx = v => v / total * W;
     let x = 0;
     const parts = r.parts.filter(p => p.per_pkt > 0);
@@ -308,8 +308,8 @@
     const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', 'aria-label': 'Planned versus actual variance per material'}, box);
     const lim = Math.max(tol * 3, ...rows.map(v => Math.abs(v.bp))) * 1.1;
     const iw = W - m.l - m.r, cx = m.l + iw / 2, sx = bp => bp / lim * (iw / 2);
-    el('rect', {x: cx - sx(tol), y: m.t - 6, width: sx(tol) * 2, height: rows.length * rh + 2, fill: '#e9edf1', rx: 4}, svg);
-    [-tol, tol].forEach(t => el('line', {x1: cx + sx(t), x2: cx + sx(t), y1: m.t - 6, y2: m.t + rows.length * rh - 4, stroke: '#9aa5b1', 'stroke-dasharray': '3 3'}, svg));
+    el('rect', {x: cx - sx(tol), y: m.t - 6, width: sx(tol) * 2, height: rows.length * rh + 2, fill: css('--band'), rx: 4}, svg);
+    [-tol, tol].forEach(t => el('line', {x1: cx + sx(t), x2: cx + sx(t), y1: m.t - 6, y2: m.t + rows.length * rh - 4, stroke: css('--bandline'), 'stroke-dasharray': '3 3'}, svg));
     el('text', {x: cx, y: 12, 'text-anchor': 'middle', 'font-size': 11, fill: css('--ink2')}, svg, `±${(tol / 100).toFixed(0)}% tolerance`);
     el('line', {x1: cx, x2: cx, y1: m.t - 6, y2: m.t + rows.length * rh - 4, stroke: css('--ink'), opacity: .5}, svg);
     rows.forEach((v, i) => {
@@ -415,12 +415,27 @@
   }
 
   // =====================================================================
+  function leaderboard(D) {
+    const ul = clear($('#board')), L = D.leaderboard;
+    $('#lbHint').textContent = 'Invoiced in ' + new Date(L.month + '-01T00:00:00').toLocaleDateString('en-IN', {month: 'long', year: 'numeric'}) + ' vs target';
+    if (!L.rows.length) { el('li', {class: 'empty'}, ul, 'No salesmen'); return; }
+    const medal = ['🥇', '🥈', '🥉'];
+    L.rows.forEach((r, i) => {
+      const li = el('li', {}, ul);
+      el('span', {class: 'rk'}, li, medal[i] || String(i + 1));
+      const nm = el('div', {}, li); el('b', {}, nm, r.name); el('div', {class: 'muted'}, nm, `${r.invoices} invoices · ${r.shops} shops · ${r.orders} orders`);
+      const v = el('div', {style: {textAlign: 'right'}}, li); el('b', {}, v, inr0(r.sales));
+      el('div', {class: 'muted'}, v, r.target ? `${r.pct}% of ${inrShort(r.target)}` : 'no target');
+      const pr = el('div', {class: 'prog'}, li); const fill = el('i', {style: {width: '0%'}}, pr);
+      requestAnimationFrame(() => { fill.style.width = Math.min(100, r.pct || 0) + '%'; });
+    });
+  }
   function render() {
     const D = state.data; if (!D) return;
     const h = new Date().getHours();
     $('#hello').textContent = (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ', ' + (window.DASH_USER || '');
     $('#subtitle').textContent = `${dLong(D.range.from)}${D.range.from !== D.range.to ? ' – ' + dLong(D.range.to) : ''}`;
-    kpis(D); salesChart(D); pipeline(D); runExplorer(D); stock(D); ageing(D); plan(D); activity(D);
+    kpis(D); salesChart(D); pipeline(D); runExplorer(D); stock(D); ageing(D); leaderboard(D); plan(D); activity(D);
   }
   async function load() {
     document.querySelectorAll('#range button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === state.range));
@@ -437,6 +452,7 @@
   }));
   $('#refresh').addEventListener('click', load);
   setInterval(() => { if ($('#auto').checked && !document.hidden) load(); }, 60000);
+  window.addEventListener('themechange', render);
   let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 150); });
   load();
 })();

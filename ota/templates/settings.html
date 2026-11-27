@@ -21,6 +21,11 @@
 <h2>Users</h2>
 <div class="tablewrap"><table><tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th></tr>
 {% for u in users %}<tr><td>{{ u.username }}</td><td>{{ u.full_name }}</td><td>{{ t(u.role) }}</td><td>{% if u.active %}<span class="pill good">active</span>{% else %}<span class="pill critical">disabled</span>{% endif %}</td></tr>{% endfor %}</table></div>
+<h2>🎯 Salesman monthly targets</h2>
+<form method="post" class="card"><input type="hidden" name="action" value="targets">
+<table class="plain"><tr><th>Salesman</th><th class="n">Target per month (₹, taxable invoiced value)</th></tr>
+{% for u in users if u.role=='salesman' %}<tr><td><b>{{ u.full_name }}</b></td><td class="n"><input name="target_{{ u.id }}" value="{{ rupees(u.monthly_target_paise) }}" style="width:9rem;text-align:right"></td></tr>{% endfor %}</table>
+<button>Save targets</button></form>
 <h2>Exports</h2>
 <div class="card"><p style="margin-top:0">Tally import file (Sales vouchers) for this month: <a class="btn sec" href="{{ url_for('tally_xml') }}">{{ icon('download', 16) }} Tally XML</a></p>
 <p class="muted" style="margin-bottom:0">E-invoice JSON is on every invoice page.</p></div>

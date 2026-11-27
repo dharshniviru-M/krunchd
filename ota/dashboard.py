@@ -186,7 +186,9 @@ def build(conn, key="30d", today=None):
     plan = [{"item": p["item"]["name"], "pending": p["pending"], "on_hand": p["on_hand"], "short": p["short"],
              "batches": p["batches"]} for p in S.production_plan(conn)]
 
-    return {"range": {"key": key, "from": d1, "to": d2, "prev_from": p1, "prev_to": p2},
+    month, board = S.salesman_stats(conn, d2[:7])
+    return {"leaderboard": {"month": month, "rows": board},
+            "range": {"key": key, "from": d1, "to": d2, "prev_from": p1, "prev_to": p2},
             "kpi": kpi, "daily": daily, "pipeline": pipeline, "stock": stock, "runs": runs,
             "ageing": ageing, "activity": activity, "plan": plan,
             "company": S.setting(conn, "company_name", "")}

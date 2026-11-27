@@ -14,9 +14,20 @@ def connect(path: str) -> sqlite3.Connection:
     return conn
 
 
+# Columns added after the first release: (table, column, DDL). Existing databases get them on start.
+MIGRATIONS = [
+    ("users", "monthly_target_paise", "INTEGER NOT NULL DEFAULT 0"),
+    ("customers", "credit_limit_paise", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
 def init_schema(conn):
     with open(SCHEMA, encoding="utf-8") as f:
         conn.executescript(f.read())
+    for table, col, ddl in MIGRATIONS:
+        cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if col not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}")
 
 
 @contextmanager

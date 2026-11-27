@@ -1,0 +1,31 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ t('Batch trace') }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ t('Batch trace') }} &amp; recall</h1><div class="sub">Pick a batch: see the run and materials it came from, and every customer who received it.</div></div>
+<form class="actions row" style="align-items:end"><div><label>Batch number</label><input name="batch" value="{{ batch }}" list="blist" placeholder="MUR200-20261127-0001" style="min-width:16rem"></div><div style="flex:0"><button>{{ icon('search', 16) }} Trace</button></div>
+<datalist id="blist">{% for b in batches %}<option value="{{ b.batch_no }}">{% endfor %}</datalist></form></div>
+{% if data %}
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:1rem">
+<div class="card kpi"><div class="l">Batch</div><div class="v" style="font-size:1.15rem">{{ batch }}</div><div class="muted">{{ data.run.product if data.run else 'Opening stock' }}</div></div>
+<div class="card kpi"><div class="l">Made</div><div class="v">{{ data.run.actual_output if data.run else '—' }} <small class="muted">pkt</small></div><div class="muted">{{ data.run.date if data.run else '' }}</div></div>
+<div class="card kpi"><div class="l">Shipped to customers</div><div class="v">{{ data.shipments|sum(attribute='qty') }} <small class="muted">pkt</small></div><div class="muted">{{ data.shipments|length }} invoice(s)</div></div>
+<div class="card kpi"><div class="l">Still in factory</div><div class="v">{{ data.on_hand }} <small class="muted">pkt</small></div><div class="muted">expiry {{ data.expiry or '—' }}</div></div></div>
+<div class="grid">
+<div class="card"><h2>🚚 Where it went (recall list)</h2>
+{% if data.shipments %}<table class="plain"><tr><th>Customer</th><th>Invoice</th><th class="n">Pkts</th><th></th></tr>
+{% for s in data.shipments %}<tr><td><b>{{ s.customer }}</b><div class="muted">{{ s.state_name }} · {{ s.phone or '' }}</div></td><td><a href="{{ url_for('invoice_detail', iid=s.invoice_id) }}">{{ s.number }}</a><div class="muted">{{ s.date }}{{ ' · cancelled' if s.status=='CANCELLED' }}</div></td><td class="n"><b>{{ s.qty }}</b></td>
+<td>{% if s.phone %}<a class="btn sec" style="padding:.3rem .6rem;font-size:.78rem" target="_blank" rel="noopener" href="https://wa.me/91{{ s.phone }}?text={{ ('Important: please hold and return packets from batch ' ~ batch ~ ' (invoice ' ~ s.number ~ '). We will replace them. — ' ~ company)|urlencode }}">💬 Recall</a>{% endif %}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">Not shipped to anyone yet — nothing to recall.</p>{% endif %}
+{% if data.returned %}<p class="ok">{{ data.returned }} pkt came back through credit notes.</p>{% endif %}</div>
+<div class="card"><h2>🏭 Where it came from</h2>
+{% if data.run %}<p><a href="{{ url_for('run_detail', rid=data.run.id) }}">{{ data.run.number }}</a> on {{ data.run.date }} · yield {{ bp(data.run.yield_variance_bp) }}</p>
+<table class="plain"><tr><th>Material</th><th class="n">Used</th><th>Bought in (purchase · supplier)</th></tr>
+{% for m in data.materials %}<tr><td>{{ m.name }}</td><td class="n">{{ qty(m.actual_qty_base, m) }}</td><td class="muted" style="font-size:.8rem">{% for r in m.recent %}<div>{{ r }}</div>{% else %}opening stock{% endfor %}{% if m.older %}<div>+{{ m.older }} earlier purchase(s)</div>{% endif %}</td></tr>{% endfor %}</table>
+<p class="muted">Materials are pooled at weighted average, so this shows the latest purchases of that material up to the run date (plus opening stock).</p>
+{% else %}<p class="muted">This batch is opening stock — no production run in the system.</p>{% endif %}</div></div>
+<h2>Every movement of this batch</h2>
+<ul class="timeline card" style="padding-left:2rem">{% for m in data.moves %}<li class="{{ 'out' if m.qty_base < 0 else 'ret' if m.move_type=='SALE_RETURN' else '' }}"><b>{{ m.date }}</b> · {{ m.move_type|replace('_',' ')|lower }} · <b>{{ '%+d'|format(m.qty_base) if m.qty_base else 'value' }}</b>{{ ' pkt' if m.qty_base }} <span class="muted">· {{ m.source_type|lower }} {{ m.source_ref or '' }}{{ ' · ' ~ m.note if m.note }}</span></li>{% endfor %}</ul>
+{% else %}
+<h2>All batches</h2>
+<div class="tablewrap"><table><tr><th>Batch</th><th>Product</th><th>Expiry</th><th class="n">Made</th><th class="n">In stock</th><th class="n">Invoices</th><th></th></tr>
+{% for b in batches %}<tr><td><b>{{ b.batch_no }}</b></td><td>{{ b.product }}</td><td>{{ b.expiry or '—' }}</td><td class="n">{{ b.made }}</td><td class="n">{{ b.on_hand }}</td><td class="n">{{ b.invoices }}</td><td><a href="?batch={{ b.batch_no }}">trace →</a></td></tr>
+{% else %}<tr><td colspan="7" class="empty-state">No batches yet</td></tr>{% endfor %}</table></div>{% endif %}
+{% endblock %}

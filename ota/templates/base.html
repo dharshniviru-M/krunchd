@@ -1,6 +1,7 @@
 {% from '_icons.html' import icon, logo, wordmark %}<!doctype html>
 <html lang="{{ lang }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+<script>try{var th=localStorage.getItem("krunchd_theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=th}catch(e){}</script>
 <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
 <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}"><meta name="theme-color" content="#14121f"></head>
@@ -18,6 +19,7 @@
       <div class="me"><div class="avatar">{{ g.user.full_name[:1] }}</div><div><div class="n">{{ g.user.full_name }}</div><div class="r">{{ t(g.user.role) }}</div></div></div>
       <div class="row2">
         <span class="langsw" title="Language"><a href="{{ url_for('set_lang', code='en', next=request.full_path) }}" class="{{ 'on' if lang=='en' }}">EN</a><a href="{{ url_for('set_lang', code='ta', next=request.full_path) }}" class="{{ 'on' if lang=='ta' }}">தமிழ்</a></span>
+        <button type="button" id="themeBtn" title="Dark / light mode" aria-label="Toggle dark mode"><span class="only-light">{{ icon('moon', 15) }}</span><span class="only-dark">{{ icon('sun', 15) }}</span></button>
         <a href="{{ url_for('password') }}" title="{{ t('Change password') }}">{{ icon('key', 15) }}</a>
         <a href="{{ url_for('logout') }}" title="{{ t('Logout') }}">{{ icon('logout', 15) }}</a>
       </div>
@@ -28,7 +30,10 @@
     <header class="topbar" id="topbar">
       <button class="hamb" id="hamb" aria-label="Open menu">{{ icon('menu', 22) }}</button>
       <button class="searchbtn" id="openSearch" type="button">{{ icon('search', 17) }}<span class="t">{{ t('Search orders, invoices, customers…') }}</span><kbd>Ctrl K</kbd></button>
-      <div class="tb-right">{% block topactions %}{% if g.user.role=='salesman' %}<a class="btn" href="{{ url_for('sales_new') }}">{{ icon('plus', 16) }} {{ t('New order') }}</a>{% endif %}{% endblock %}</div>
+      <div class="tb-right">
+        <div class="bellwrap"><button type="button" class="bell" id="bell" aria-label="Notifications" aria-expanded="false">{{ icon('bell', 20) }}<span class="dotn" id="bellCount" hidden></span></button>
+          <div class="bellpanel" id="bellPanel" hidden><div class="bph"><b>{{ t('Notifications') }}</b><span class="muted" id="bellSub"></span></div><ul id="bellList"></ul></div></div>
+        {% block topactions %}{% if g.user.role=='salesman' %}<a class="btn" href="{{ url_for('sales_new') }}">{{ icon('plus', 16) }} {{ t('New order') }}</a>{% endif %}{% endblock %}</div>
     </header>
     <main class="content">{% block body %}{% endblock %}</main>
   </div>

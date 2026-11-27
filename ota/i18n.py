@@ -35,6 +35,7 @@ TA = {
     "Customer": "வாடிக்கையாளர்", "-- choose customer --": "-- வாடிக்கையாளரை தேர்வு செய் --", "Remarks (optional)": "குறிப்பு (விருப்பம்)",
     "Submit order": "ஆர்டர் அனுப்பு", "Waiting to sync": "அனுப்ப காத்திருக்கிறது", "None": "இல்லை",
     "Repeat last order": "கடைசி ஆர்டரை மீண்டும்", "Last order": "கடைசி ஆர்டர்",
+    "Notifications": "அறிவிப்புகள்", "Batch trace": "பேட்ச் தடம்", "This month's target": "இந்த மாத இலக்கு",
     "Customer-wise sales (invoiced)": "வாடிக்கையாளர் வாரியான விற்பனை",
 }
 

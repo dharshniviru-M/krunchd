@@ -71,6 +71,7 @@ ota/web.py         Flask routes, role checks, search, settings
 ota/dashboard.py   data for the interactive dashboard
 ota/integrations.py Tally XML + GST e-invoice JSON
 ota/i18n.py        English -> Tamil labels
+ota/db.py          connection, transactions, small column migrations for older databases
 ota/templates/     screens;  ota/static/sales.js + sw.js = offline order capture
 seed.py            section-5 master data + opening stock
 benchmark.py       runs section 5 end to end and prints results
@@ -116,6 +117,12 @@ DESIGN.md          design note (data model, stock & BOM computation, costing)
 - [x] **GST e-invoice JSON** (INV-01 v1.1 shape) per invoice, ready for a GSP/IRP
 - [x] **Settings page**: company name, GSTIN, address, bank details & footer printed on the invoice, variance tolerance %; every change audit-logged
 - [x] **Change password** for every user
+- [x] **Notifications bell** with role-specific alerts: orders waiting for approval, on-hold orders that can now be approved, overdue (>30 days) invoices, customers over credit limit, undispatched invoices, low raw stock, batches to make, batches expiring within 30 days, flagged yields, and for salesmen their target progress and held/rejected orders
+- [x] **Customer credit limits**: approval is blocked when unpaid invoices + approved orders + this order (with GST) exceed the limit; admin can override with a reason (audit-logged as CREDIT_OVERRIDE)
+- [x] **WhatsApp payment reminders**: one tap opens WhatsApp with a polite message listing each unpaid invoice
+- [x] **Batch trace & recall** (`/trace`): for any batch, the run and latest material purchases it came from, every customer/invoice it went to (with a WhatsApp recall message), returns, and a timeline of all its movements
+- [x] **Salesman monthly targets & leaderboard**: targets set in Settings; progress card on the salesman's phone; 🥇🥈 leaderboard on the owner dashboard
+- [x] **Dark mode** 🌙 (its own validated dark palette for charts, not an automatic invert), remembered per browser
 - [x] Redesigned UI: sidebar with icons, toasts, mobile drawer, installable as a phone app (PWA manifest + service worker)
 
 **Also built (requirement §7):** invoices are cancelled only through credit notes (stock comes back, receivable and GST reverse); production runs are corrected by a reversal, never edited; append-only audit log of every create/edit/approve/cancel/reverse with user and time.
@@ -218,3 +225,9 @@ carried by the good packets, which is what makes the true cost per *sellable* pa
 ![](docs/screenshots/owner-dashboard.png)
 
 ![Dashboard with 7 weeks of demo data](docs/screenshots/owner-dashboard-demo-data.png)
+
+| Dark mode | Notifications |
+| --- | --- |
+| ![](docs/screenshots/dashboard-dark.png) | ![](docs/screenshots/notifications.png) |
+
+![Batch trace & recall](docs/screenshots/batch-trace.png)

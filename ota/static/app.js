@@ -15,6 +15,43 @@
     if (!t.classList.contains('error')) setTimeout(() => t.remove(), 5000);
   });
 
+  // ---------- dark mode
+  const tbtn = $('#themeBtn');
+  tbtn && tbtn.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('krunchd_theme', next); } catch (e) {}
+    window.dispatchEvent(new Event('themechange'));
+  });
+
+  // ---------- notifications bell
+  const bell = $('#bell'), panel = $('#bellPanel');
+  async function loadAlerts() {
+    if (!bell) return;
+    try {
+      const r = await fetch('/api/alerts'); const a = (await r.json()).alerts || [];
+      const cnt = $('#bellCount'), urgent = a.filter(x => x.level !== 'good').length;
+      cnt.hidden = !a.length; cnt.textContent = a.length > 9 ? '9+' : a.length;
+      if (urgent && !sessionStorage.getItem('rang')) { bell.classList.add('ring'); sessionStorage.setItem('rang', 1); }
+      $('#bellSub').textContent = a.length ? a.length + ' item' + (a.length > 1 ? 's' : '') : '';
+      const ul = $('#bellList'); ul.textContent = '';
+      if (!a.length) { const li = document.createElement('li'); li.className = 'none'; li.textContent = '🎉 All clear — nothing needs you right now'; ul.appendChild(li); return; }
+      a.forEach(x => {
+        const li = document.createElement('li'); li.className = x.level;
+        const link = document.createElement('a'); link.href = x.url;
+        const ic = document.createElement('span'); ic.className = 'bi'; ic.textContent = x.icon;
+        const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = x.title;
+        const sm = document.createElement('small'); sm.textContent = x.sub; t.appendChild(b); t.appendChild(sm);
+        link.appendChild(ic); link.appendChild(t); li.appendChild(link); ul.appendChild(li);
+      });
+    } catch (e) {}
+  }
+  if (bell) {
+    bell.addEventListener('click', e => { e.stopPropagation(); panel.hidden = !panel.hidden; bell.setAttribute('aria-expanded', !panel.hidden); });
+    document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target)) { panel.hidden = true; bell.setAttribute('aria-expanded', false); } });
+    loadAlerts(); setInterval(() => { if (!document.hidden) loadAlerts(); }, 60000);
+  }
+
   // ---------- command palette
   const box = $('#cmdk'); if (!box) return;
   const q = $('#cmdq'), ul = $('#cmdres');
@@ -48,7 +85,7 @@
   });
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); box.classList.contains('on') ? close() : open(); }
-    if (e.key === 'Escape') { close(); toggle(false); }
+    if (e.key === 'Escape') { close(); toggle(false); if (panel) panel.hidden = true; }
     if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); open(); }
   });
 })();
