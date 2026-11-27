@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block body %}<h1>Orders</h1>
+<p><a href="?status=OPEN" class="btn {{ 'sec' if st!='OPEN' }}">Open</a> <a href="?status=ALL" class="btn {{ 'sec' if st!='ALL' }}">All</a></p>
+<table><tr><th>Order</th><th>Date</th><th>Salesman</th><th>Customer</th><th class="n">Pkts</th><th class="n">Value</th><th>Status</th></tr>
+{% for o in orders %}<tr><td><a href="{{ url_for('order_detail', oid=o.id) }}">{{ o.number }}</a></td><td>{{ o.date }}</td><td>{{ o.salesman }}</td>
+<td>{{ o.customer }} <span class="muted">{{ o.state_name }}</span></td><td class="n">{{ o.pkts }}</td><td class="n">{{ money(o.value) }}</td>
+<td><span class="badge b-{{ o.status }}">{{ o.status }}</span></td></tr>{% else %}<tr><td colspan="7">No orders</td></tr>{% endfor %}</table>{% endblock %}

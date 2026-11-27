@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block body %}<h1>Bill of Materials</h1>
+{% for p,bom,lines in data %}<div class="card"><h2 style="margin-top:0">{{ p.name }}</h2>{% if bom %}
+<p>Version {{ bom.version }} · one batch = <b>{{ bom.batch_output_qty }} packets</b> expected · {{ bom.notes or '' }}</p>
+<table><tr><th>Material</th><th>Kind</th><th class="n">Qty per batch</th><th class="n">Per packet</th><th>Consumption basis</th></tr>
+{% for l in lines %}<tr><td>{{ l.name }}</td><td>{{ l.kind }}</td><td class="n">{{ qty(l.qty_base, l) }}</td><td class="n">{{ '%.3f'|format(l.qty_base / bom.batch_output_qty) }} {{ l.base_unit }}</td>
+<td>{{ 'per good packet + damaged' if l.basis=='PER_OUTPUT' else 'as issued' }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No BOM</p>{% endif %}</div>{% endfor %}
+<details class="card"><summary>Create new BOM version</summary><form method="post">
+<div class="row"><div><label>Product</label><select name="product_id">{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></div>
+<div><label>Expected packets per batch</label><input name="batch_output_qty" required></div><div><label>Notes</label><input name="notes"></div></div>
+<table><tr><th>Material</th><th>Qty</th><th>Unit</th><th>Basis</th></tr>{% for i in range(6) %}<tr><td><select name="item_{{ i }}" class="itemsel" data-i="{{ i }}"><option value=""></option>
+{% for m in mats %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></td><td><input name="qty_{{ i }}" size="6"></td><td><select name="unit_{{ i }}" id="unit_{{ i }}"></select></td>
+<td><select name="basis_{{ i }}"><option value="ISSUE">as issued</option><option value="PER_OUTPUT">per good packet</option></select></td></tr>{% endfor %}</table>
+<button>Save as new version</button> <span class="muted">Old runs keep the version they were made with.</span></form></details>
+<script>const U={{ units|tojson }};document.querySelectorAll('.itemsel').forEach(s=>s.onchange=()=>{document.getElementById('unit_'+s.dataset.i).innerHTML=(U[s.value]||[]).map(x=>`<option>${x}</option>`).join('')});</script>
+{% endblock %}

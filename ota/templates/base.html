@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Order-to-Audit{% endblock %}</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}"><meta name="theme-color" content="#173a5e"></head><body>
+{% if g.user %}<header><span class="brand">{{ company or 'Order-to-Audit' }}</span>
+{% for ep,label in nav %}<a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint==ep }}">{{ label }}</a>{% endfor %}
+<span class="who">{{ g.user.full_name }} ({{ g.user.role }}) · <a href="{{ url_for('logout') }}">Logout</a></span></header>{% endif %}
+<main>{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat,m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
+{% block body %}{% endblock %}</main>{% block scripts %}{% endblock %}</body></html>

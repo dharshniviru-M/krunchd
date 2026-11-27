@@ -1,0 +1,2 @@
+{% extends 'base.html' %}{% block body %}<h1>Audit log</h1><p class="muted">Every create / edit / approve / cancel / reverse with user and time. Append-only.</p>
+<table><tr><th>Time</th><th>User</th><th>Action</th><th>Entity</th><th>Details</th></tr>{% for a in rows %}<tr><td>{{ a.ts }}</td><td>{{ a.username }}</td><td>{{ a.action }}</td><td>{{ a.entity }} #{{ a.entity_id or '' }}</td><td class="muted" style="max-width:520px;word-break:break-all">{{ a.details }}</td></tr>{% endfor %}</table>{% endblock %}

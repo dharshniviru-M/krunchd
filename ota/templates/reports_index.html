@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block body %}<h1>Reports for accounts &amp; audit</h1>
+<form class="row card" style="max-width:520px"><div><label>From</label><input type="date" name="from" value="{{ d1 }}"></div><div><label>To</label><input type="date" name="to" value="{{ d2 }}"></div><div><button>Set period</button></div></form>
+<table><tr><th>Report</th><th>Export</th></tr>{% for k,(label,_) in reports.items() %}<tr><td><a href="{{ url_for('report', name=k, **{'from':d1,'to':d2}) }}">{{ label }}</a></td>
+<td>{% for f in ('csv','xlsx','pdf') %}<a href="{{ url_for('report', name=k, format=f, **{'from':d1,'to':d2}) }}">{{ f|upper }}</a> {% endfor %}</td></tr>{% endfor %}</table>{% endblock %}

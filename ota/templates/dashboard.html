@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block body %}<h1>Owner dashboard · {{ today }}</h1>
+<div class="grid"><div class="card kpi"><div class="l">Today's orders</div><div class="v">{{ todays.n }}</div><div class="muted">{{ money(todays.v) }} before tax</div></div>
+<div class="card kpi"><div class="l">Awaiting approval / on hold</div><div class="v">{{ pending }}</div></div>
+<div class="card kpi"><div class="l">Outstanding dues</div><div class="v">{{ money(total_out) }}</div></div>
+<div class="card kpi"><div class="l">Variance alerts</div><div class="v {{ 'flag' if alerts }}">{{ alerts|length }}</div></div></div>
+<div class="grid"><div class="card"><h2 style="margin-top:0">Stock levels</h2><table>{% for it,q,v in stock_rows %}<tr><td>{{ it.name }}</td><td class="n">{{ qty(q, it) }}</td><td class="n">{{ money(v) }}</td></tr>{% endfor %}</table>
+{% for it,q in low %}<div class="flag">Low stock: {{ it.name }} {{ qty(q, it) }} (reorder at {{ qty(it.reorder_level, it) }})</div>{% endfor %}</div>
+<div class="card"><h2 style="margin-top:0">Variance alerts</h2>{% for a in alerts %}<div><a href="{{ url_for('run_detail', rid=a.id) }}">{{ a.number }}</a> {{ a.product }} · {{ a.item }} <span class="flag">{{ bp(a.variance_bp) }}</span></div>{% else %}<span class="ok">None</span>{% endfor %}
+<h2>Make next</h2>{% for p in plan %}<div>{{ p.item.name }}: {% if p.short %}<b class="flag">{{ p.batches }} batch(es)</b> for {{ p.short }} pkt short{% else %}<span class="ok">stock covers pending orders</span>{% endif %}</div>{% else %}<span class="muted">No pending orders</span>{% endfor %}</div></div>
+<div class="grid"><div class="card"><h2 style="margin-top:0">Cost per packet (latest runs)</h2><table><tr><th>Run</th><th>Product</th><th class="n">Cost/pkt</th><th class="n">Price</th><th class="n">Margin</th></tr>
+{% for c in costs %}<tr><td>{{ c.run.number }}</td><td>{{ c.run.product }}</td><td class="n">{{ money(c.per_packet) }}</td><td class="n">{{ money(c.sale_price) }}</td><td class="n">{{ money(c.margin) }} ({{ bp(c.margin_bp, False) }})</td></tr>{% endfor %}</table></div>
+<div class="card"><h2 style="margin-top:0">Outstanding by customer</h2><table>{% for c,o in outs %}<tr><td>{{ c.name }}</td><td class="n">{{ money(o) }}</td></tr>{% else %}<tr><td>Nothing due</td></tr>{% endfor %}</table></div></div>
+{% endblock %}

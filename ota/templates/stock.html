@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block body %}<h1>Stock (live, from ledger)</h1>
+<table><tr><th>Kind</th><th>Item</th><th class="n">On hand</th><th class="n">Reserved</th><th class="n">Value</th><th class="n">Avg rate</th><th>Batches (FEFO order)</th><th></th></tr>
+{% for r in rows %}{% set it = r.item %}<tr><td>{{ it.kind }}</td><td>{{ it.name }}</td><td class="n {{ 'flag' if r.low }}">{{ qty(r.qty, it) }}{{ ' ⚠ low' if r.low }}</td>
+<td class="n">{{ r.reserved or '' }}</td><td class="n">{{ money(r.value) }}</td><td class="n">{{ money(r.avg) }}/{{ it.stock_unit }}</td>
+<td>{% for b in r.batches %}<div class="muted">{{ b.batch_no }}: {{ b.qty }} (exp {{ b.expiry_date or '-' }})</div>{% endfor %}</td>
+<td><a href="{{ url_for('report', name='stock_ledger', item_id=it.id, **{'from':'2000-01-01'}) }}">ledger</a></td></tr>{% endfor %}</table>
+{% if g.user.role in ('production','admin') %}<form method="post" class="card"><h2 style="margin-top:0">Stock adjustment (physical count)</h2><div class="row">
+<div><label>Item</label><select name="item_id" id="adjitem">{% for r in rows %}<option value="{{ r.item.id }}">{{ r.item.name }}</option>{% endfor %}</select></div>
+<div><label>Direction</label><select name="direction"><option value="out">Reduce (loss/damage)</option><option value="in">Increase (found)</option></select></div>
+<div><label>Qty</label><input name="qty" required></div><div><label>Unit</label><select name="unit" id="adjunit"></select></div>
+<div><label>Reason</label><input name="reason" required></div></div><p><button>Post adjustment</button></p></form>
+<script>const U={{ units|tojson }};const s=document.getElementById('adjitem'),u=document.getElementById('adjunit');const f=()=>u.innerHTML=(U[s.value]||[]).map(x=>`<option>${x}</option>`).join('');s.onchange=f;f();</script>{% endif %}
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block body %}<h1>Production</h1>
+<div class="grid">{% if g.user.role=='production' %}<form class="card" action="{{ url_for('run_new') }}"><h2 style="margin-top:0">Start a production run</h2>
+<label>Product</label><select name="product_id">{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+<label>Batches</label><input name="batches" value="1" size="4" inputmode="decimal"><p><button>Next: enter actuals →</button></p></form>
+<form class="card" method="post" action="{{ url_for('monthly_overhead') }}"><h2 style="margin-top:0">Monthly overhead (not tied to one run)</h2>
+<label>Category</label><select name="category"><option value="LABOUR">Labour</option><option value="POWER_GAS">Power / gas</option><option value="OTHER">Other</option></select>
+<label>Amount (₹)</label><input name="amount" required><label>Date</label><input type="date" name="date" value="{{ today }}"><p><button class="sec">Add</button></p></form>{% endif %}
+<div class="card"><h2 style="margin-top:0">Plan from pending orders</h2>{% for p in plan %}<div>{{ p.item.name }}: pending {{ p.pending }}, on hand {{ p.on_hand }} →
+{% if p.short %}<b class="flag">make {{ p.batches }} batch(es)</b> (short {{ p.short }}){% else %}<span class="ok">covered</span>{% endif %}</div>{% else %}<span class="muted">No pending orders</span>{% endfor %}</div></div>
+<table><tr><th>Run</th><th>Date</th><th>Product</th><th>Batch no.</th><th class="n">Planned</th><th class="n">Actual</th><th class="n">Yield var.</th><th>Alerts</th><th class="n">Material cost</th><th>Status</th></tr>
+{% for r in runs %}<tr><td><a href="{{ url_for('run_detail', rid=r.id) }}">{{ r.number }}</a></td><td>{{ r.date }}</td><td>{{ r.product }}</td><td>{{ r.batch_no }}</td><td class="n">{{ r.planned_output }}</td><td class="n">{{ r.actual_output }}</td>
+<td class="n {{ 'flag' if r.yield_flagged }}">{{ bp(r.yield_variance_bp) }}</td><td>{% set n = flags[r.id] + r.yield_flagged %}{% if n %}<span class="flag">{{ n }} flagged</span>{% else %}<span class="ok">ok</span>{% endif %}</td>
+<td class="n">{{ money(r.material_cost_paise) }}</td><td><span class="badge b-{{ r.status }}">{{ r.status }}</span></td></tr>{% else %}<tr><td colspan="10">No runs yet</td></tr>{% endfor %}</table>{% endblock %}

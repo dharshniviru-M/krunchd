@@ -1,0 +1,8 @@
+{% extends 'base.html' %}{% block body %}<h1>{{ rep.title }}</h1>
+<form class="row noprint"><div><label>From</label><input type="date" name="from" value="{{ d1 }}"></div><div><label>To</label><input type="date" name="to" value="{{ d2 }}"></div>
+{% if items %}<div><label>Item</label><select name="item_id"><option value="">All items</option>{% for i in items %}<option value="{{ i.id }}" {{ 'selected' if i.id|string==item_id }}>{{ i.name }}</option>{% endfor %}</select></div>{% endif %}
+<div><button>Apply</button></div><div>{% for f in ('csv','xlsx','pdf') %}<a class="btn sec" href="{{ url_for('report', name=name, format=f, item_id=item_id or None, **{'from':d1,'to':d2}) }}">{{ f|upper }}</a> {% endfor %}</div></form>
+<p class="muted">Period {{ d1 }} to {{ d2 }}</p>
+<div style="overflow-x:auto"><table><tr>{% for c in rep.columns %}<th>{{ c }}</th>{% endfor %}</tr>
+{% for r in rep.rows %}<tr>{% for v in r %}<td class="{{ 'n' if v is number }} {{ 'flag' if v=='FLAG' }}">{{ v if v is not none }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ rep.columns|length }}">No data in this period</td></tr>{% endfor %}</table></div>
+{% for n in rep.notes %}<p class="muted">{{ n }}</p>{% endfor %}<p><a href="{{ url_for('reports_index', **{'from':d1,'to':d2}) }}">← all reports</a></p>{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% block body %}
+<h1>Order {{ o.number }} <span class="badge b-{{ o.status }}">{{ o.status }}</span></h1>
+<div class="grid"><div class="card"><b>{{ o.customer }}</b> ({{ o.ctype|lower }})<br>GSTIN: {{ o.gstin or 'Unregistered' }}<br>
+State: {{ o.state_name }} ({{ o.state_code }})<br><span class="muted">by {{ o.salesman }} on {{ o.date }}</span>{% if o.remarks %}<br>Remarks: {{ o.remarks }}{% endif %}</div>
+<div class="card"><b>Tax if invoiced:</b> {{ 'Intra-state → CGST + SGST' if tax.intra else 'Inter-state → IGST' }}<br>
+Taxable {{ money(tax.taxable) }}<br>{% if tax.intra %}CGST {{ money(tax.cgst) }} · SGST {{ money(tax.sgst) }}{% else %}IGST {{ money(tax.igst) }}{% endif %}<br><b>Total {{ money(tax.total) }}</b></div></div>
+{% set editable = o.status in ('SUBMITTED','ON_HOLD') and g.user.role=='admin' %}
+<form method="post">
+<h2>Lines and stock check</h2>
+<table><tr><th>Product</th><th class="n">Qty (pkt)</th><th class="n">Rate</th><th class="n">Value</th><th class="n">FG on hand</th><th class="n">Reserved for other orders</th><th class="n">Available</th><th>Stock</th></tr>
+{% set ns = namespace(short=0) %}
+{% for c in check %}{% set l = c.line %}<tr><td>{{ l.name }}</td>
+<td class="n">{% if editable %}<input name="qty_{{ l.id }}" value="{{ l.qty }}" size="5">{% else %}{{ l.qty }}{% endif %}</td>
+<td class="n">{% if editable %}<input name="rate_{{ l.id }}" value="{{ rupees(l.rate_paise) }}" size="7">{% else %}{{ money(l.rate_paise) }}{% endif %}</td>
+<td class="n">{{ money(l.qty*l.rate_paise) }}</td><td class="n">{{ c.on_hand }}</td><td class="n">{{ c.reserved }}</td><td class="n">{{ c.available }}</td>
+<td>{% if o.status in ('SUBMITTED','ON_HOLD') %}{% if c.shortage %}{% set ns.short = ns.short + c.shortage %}<span class="flag">SHORT by {{ c.shortage }} pkt</span><br>
+<span class="muted">Make {{ c.batches_needed }} batch(es) to cover</span>{% else %}<span class="ok">Covered</span>{% endif %}{% else %}—{% endif %}</td></tr>{% endfor %}</table>
+{% if editable %}
+<p class="row noprint"><button name="action" value="save" class="sec">Save edits</button>
+<button name="action" value="approve" {{ 'disabled' if ns.short }}>Approve</button>
+<button name="action" value="approve_invoice" {{ 'disabled' if ns.short }}>Approve &amp; raise GST invoice</button>
+<input name="reason" placeholder="Reason (reject / hold)"><button name="action" value="hold" class="sec">Hold for production</button>
+<button name="action" value="reject" class="warn">Reject</button></p>
+{% if ns.short %}<div class="flash error">Finished-goods stock does not cover this order (shortage {{ ns.short }} pkt). Approval is blocked.
+Options: reduce the quantity to what is available, hold the order until production posts a run, or reject.</div>{% endif %}
+{% elif o.status=='APPROVED' and g.user.role=='admin' %}<p><button name="action" value="invoice">Raise GST invoice</button></p>{% endif %}
+</form>
+{% if inv %}<p>Invoice: <a href="{{ url_for('invoice_detail', iid=inv.id) }}">{{ inv.number }}</a></p>{% endif %}
+{% endblock %}

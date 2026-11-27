@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block body %}<h1>Invoices</h1>
+<table><tr><th>Invoice</th><th>Date</th><th>Customer</th><th class="n">Taxable</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">IGST</th><th class="n">Total</th><th class="n">Balance due</th><th>Dispatch</th><th>Status</th></tr>
+{% for i in invoices %}<tr><td><a href="{{ url_for('invoice_detail', iid=i.id) }}">{{ i.number }}</a></td><td>{{ i.date }}</td><td>{{ i.customer }}</td>
+<td class="n">{{ money(i.taxable_paise) }}</td><td class="n">{{ money(i.cgst_paise) }}</td><td class="n">{{ money(i.sgst_paise) }}</td><td class="n">{{ money(i.igst_paise) }}</td>
+<td class="n">{{ money(i.total_paise) }}</td><td class="n">{{ money(dues[i.id]) }}</td><td>{{ i.dispatched_on or 'pending' }}</td><td><span class="badge b-{{ 'CANCELLED' if i.status=='CANCELLED' else 'DISPATCHED' }}">{{ i.status }}</span></td></tr>
+{% else %}<tr><td colspan="11">No invoices</td></tr>{% endfor %}</table>{% endblock %}

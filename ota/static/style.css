@@ -1,0 +1,28 @@
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1d2630;background:#f5f7fa}
+a{color:#1f5fa8}header{background:#173a5e;color:#fff;padding:.5rem 1rem;display:flex;flex-wrap:wrap;gap:.25rem 1rem;align-items:center}
+header a{color:#dce8f5;text-decoration:none;padding:.25rem .1rem}header a.on{color:#fff;border-bottom:2px solid #ffc94d}
+header .brand{font-weight:700;color:#fff;margin-right:1rem}header .who{margin-left:auto;font-size:.85rem;opacity:.85}
+main{padding:1rem;max-width:1200px;margin:0 auto}h1{font-size:1.35rem;margin:.2rem 0 1rem}h2{font-size:1.1rem;margin:1.4rem 0 .5rem}
+table{border-collapse:collapse;width:100%;background:#fff;margin-bottom:1rem}th,td{border:1px solid #dde3ea;padding:.35rem .5rem;text-align:left;vertical-align:top}
+th{background:#eef3f8;font-weight:600;font-size:.85rem}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.card{background:#fff;border:1px solid #dde3ea;border-radius:8px;padding:1rem;margin-bottom:1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+.kpi .v{font-size:1.5rem;font-weight:700}.kpi .l{font-size:.8rem;color:#5b6773;text-transform:uppercase}
+input,select,textarea,button{font:inherit;padding:.4rem .5rem;border:1px solid #b9c4cf;border-radius:6px;max-width:100%}
+button,.btn{background:#1f5fa8;color:#fff;border:0;cursor:pointer;padding:.45rem .9rem;border-radius:6px;text-decoration:none;display:inline-block}
+button.sec,.btn.sec{background:#e6ecf2;color:#1d2630}button.warn{background:#b3261e}button:disabled{opacity:.45;cursor:not-allowed}
+form.inline{display:inline}label{display:block;font-size:.85rem;color:#45505b;margin:.4rem 0 .15rem}
+.flash{padding:.6rem .8rem;border-radius:6px;margin-bottom:.8rem;background:#e5f4e8;border:1px solid #9fd3a9}
+.flash.error{background:#fdeceb;border-color:#f1a9a4}
+.badge{display:inline-block;padding:.05rem .45rem;border-radius:10px;font-size:.75rem;font-weight:600;background:#e6ecf2}
+.b-SUBMITTED{background:#fff1c2}.b-APPROVED{background:#d8ecff}.b-INVOICED{background:#e2dcff}.b-DISPATCHED{background:#d4f2db}
+.b-REJECTED,.b-CANCELLED,.b-REVERSED{background:#fbd5d2}.b-ON_HOLD{background:#ffd9b3}
+.flag{color:#b3261e;font-weight:700}.ok{color:#1d7a35;font-weight:600}.muted{color:#6b7681;font-size:.85rem}
+.row{display:flex;gap:.6rem;flex-wrap:wrap;align-items:end}.row>div{flex:1 1 140px}
+/* salesman mobile screen */
+.mob{max-width:520px;margin:0 auto}.prod{display:flex;align-items:center;gap:.5rem;background:#fff;border:1px solid #dde3ea;border-radius:8px;padding:.6rem;margin:.4rem 0}
+.prod .nm{flex:1}.prod input{width:5rem;text-align:center;font-size:1.1rem}.step{width:2.4rem;height:2.4rem;font-size:1.2rem;padding:0}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #dde3ea;padding:.7rem;display:flex;justify-content:space-between;align-items:center}
+#net{font-size:.8rem;padding:.15rem .5rem;border-radius:10px}#net.on{background:#d4f2db}#net.off{background:#fbd5d2}
+@media(max-width:640px){main{padding:.6rem}table{font-size:.85rem}}
+@media print{header,.noprint{display:none}}
