@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% block title %}New order{% endblock %}{% block body %}
+<div class="mob">
+<h1>New order <span id="net" class="on">online</span></h1>
+<div id="msg"></div>
+<label>Customer</label>
+<select id="customer" style="width:100%;font-size:1.05rem">
+  <option value="">-- choose customer --</option>
+  {% for c in customers %}<option value="{{ c.id }}">{{ c.name }} · {{ c.ctype|lower }} · {{ c.state_name }}</option>{% endfor %}
+</select>
+<div id="products">
+{% for p in products %}
+<div class="prod" data-id="{{ p.id }}" data-carton="{{ p.carton_qty or 0 }}">
+  <div class="nm"><b>{{ p.name }}</b><br><span class="muted price">{{ money(p.sale_price_paise) }}/pkt</span>
+  {% if p.carton_qty %}<br><a href="#" class="muted addctn">+1 carton ({{ p.carton_qty }})</a>{% endif %}</div>
+  <button type="button" class="step sec minus">−</button><input class="qty" type="number" inputmode="numeric" min="0" value="0">
+  <button type="button" class="step sec plus">+</button>
+</div>
+{% endfor %}
+</div>
+<label>Remarks (optional)</label><input id="remarks" style="width:100%">
+<div class="bar"><div><b id="total">₹0.00</b><div class="muted"><span id="pkts">0</span> pkt · before GST</div></div>
+<button id="submit" style="font-size:1.05rem">Submit order</button></div>
+<h2>Waiting to sync</h2><div id="queue" class="muted">None</div>
+<p><a href="{{ url_for('sales_mine') }}">My orders & customer-wise sales →</a></p>
+</div>
+<script>window.PRICES = {{ prices|tojson }};</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='sales.js') }}"></script>{% endblock %}
