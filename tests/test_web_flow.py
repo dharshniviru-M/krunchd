@@ -123,5 +123,10 @@ def test_benchmark_through_ui(app):
 
     # owner dashboard
     login(cl, "owner")
-    d = cl.get("/dashboard").data
-    assert "₹3,875.00".encode() in d and b"flag" in d
+    assert cl.get("/dashboard").status_code == 200
+    d = cl.get("/api/dashboard?range=30d&today=" + DAY).get_json()
+    assert d["kpi"]["outstanding"] == 387_500
+    assert d["kpi"]["cpp"] == 3114 and d["kpi"]["alerts"] == 3
+    assert [p["count"] for p in d["pipeline"] if p["status"] == "SUBMITTED"] == [1]
+    run = d["runs"][0]
+    assert sum(p["total"] for p in run["parts"]) == run["total"] == 585_500

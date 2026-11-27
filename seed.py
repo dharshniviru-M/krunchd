@@ -2,6 +2,7 @@
 
     python seed.py            # creates ota.db if missing
     python seed.py --reset    # wipes and reloads
+    python seed.py --reset --demo   # + 7 weeks of made-up history (for the dashboard)
 
 Users (password = <username>123):
     salesman_a, salesman_b, admin, production, accountant, owner
@@ -107,7 +108,14 @@ def main():
         print(f"{path} already exists (use --reset to reload)")
         return
     conn = connect(path)
-    seed(conn)
+    if "--demo" in sys.argv:
+        # a month of history + the section-5 benchmark on top, for a lively dashboard
+        import benchmark
+        from demo_history import add_history
+        benchmark.run(conn, verbose=False, after_seed=lambda c, u, i: add_history(c, u, i, benchmark.DAY))
+        print("Loaded 7 weeks of demo history + benchmark day (balances differ from section 5).")
+    else:
+        seed(conn)
     print(f"Seeded {path}. Logins: " + ", ".join(f"{u}/{u}123" for u, _, _ in USERS))
 
 

@@ -176,6 +176,8 @@ def create_app(db_path=None):
                    FROM orders o JOIN customers cu ON cu.id=o.customer_id JOIN users u ON u.id=o.salesman_id"""
         if st == "OPEN":
             rows = db().execute(sql + " WHERE o.status IN ('SUBMITTED','ON_HOLD','APPROVED','INVOICED') ORDER BY o.id DESC").fetchall()
+        elif st in ("SUBMITTED", "ON_HOLD", "APPROVED", "INVOICED", "DISPATCHED", "REJECTED", "CANCELLED"):
+            rows = db().execute(sql + " WHERE o.status=? ORDER BY o.id DESC LIMIT 200", (st,)).fetchall()
         else:
             rows = db().execute(sql + " ORDER BY o.id DESC LIMIT 200").fetchall()
         return render_template("orders.html", orders=rows, st=st)
@@ -517,30 +519,13 @@ def create_app(db_path=None):
     @app.route("/dashboard")
     @roles("owner", "admin")
     def dashboard():
-        c = db()
-        t = S.today()
-        todays = c.execute("""SELECT COUNT(*) n, COALESCE(SUM(ol.qty*ol.rate_paise),0) v FROM orders o
-                               JOIN order_lines ol ON ol.order_id=o.id WHERE o.date=?""", (t,)).fetchone()
-        pending = c.execute("SELECT COUNT(*) FROM orders WHERE status IN ('SUBMITTED','ON_HOLD')").fetchone()[0]
-        stock_rows = []
-        for it in c.execute("SELECT * FROM items WHERE active=1 ORDER BY kind DESC, code"):
-            q, v = S.balance(c, it["id"])
-            stock_rows.append((it, q, v))
-        alerts = c.execute(
-            """SELECT r.id, r.number, r.date, i.name product, it.name item, pl.variance_bp FROM production_lines pl
-                 JOIN production_runs r ON r.id=pl.run_id JOIN items i ON i.id=r.product_id JOIN items it ON it.id=pl.item_id
-                WHERE pl.flagged=1 AND r.status='POSTED'
-               UNION ALL
-               SELECT r.id, r.number, r.date, i.name, 'Yield (good packets)', r.yield_variance_bp FROM production_runs r
-                 JOIN items i ON i.id=r.product_id WHERE r.yield_flagged=1 AND r.status='POSTED'
-               ORDER BY 3 DESC LIMIT 20""").fetchall()
-        costs = [S.run_costing(c, r["id"]) for r in c.execute(
-            "SELECT id FROM production_runs WHERE status='POSTED' ORDER BY id DESC LIMIT 5")]
-        outs = [(cu, S.customer_outstanding(c, cu["id"])) for cu in c.execute("SELECT * FROM customers ORDER BY name")]
-        outs = [(cu, o) for cu, o in outs if o]
-        return render_template("dashboard.html", todays=todays, pending=pending, stock_rows=stock_rows, alerts=alerts,
-                               costs=costs, outs=outs, total_out=sum(o for _, o in outs), low=S.low_stock(c),
-                               plan=S.production_plan(c))
+        return render_template("dashboard.html")
+
+    @app.route("/api/dashboard")
+    @roles("owner", "admin")
+    def api_dashboard():
+        from .dashboard import build
+        return jsonify(build(db(), request.args.get("range", "30d"), request.args.get("today") or None))
 
     return app
 

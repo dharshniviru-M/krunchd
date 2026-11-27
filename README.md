@@ -25,6 +25,14 @@ python benchmark.py
 pytest
 ```
 
+### Windows: no commands needed
+
+| Double-click | What it does |
+| --- | --- |
+| `start.bat` | installs packages (first time), starts the app, opens the browser |
+| `reset_clean_data.bat` | wipes data and loads the clean section-5 master data (use before the demo video) |
+| `load_demo_data.bat` | wipes data and loads 7 weeks of made-up history + the benchmark day, so the dashboard charts are full |
+
 ### Test logins (password = username + `123`)
 
 | Role | Username | Lands on |
@@ -82,7 +90,7 @@ DESIGN.md          design note (data model, stock & BOM computation, costing)
 - [x] Cost per packet with labour, power/gas and other overheads; margin vs selling price
 - [x] GST summary shaped like GSTR-1 (4A B2B, 7 B2CS, 9B CDNR, 12 HSN) with a GSTR-3B 3.1(a) total
 - [x] Variance alerts beyond tolerance (3 %, configurable in `settings`) on run screen and owner dashboard
-- [x] Owner dashboard: today's orders, stock levels, variance alerts, cost per packet, outstanding dues, low stock
+- [x] **Interactive owner dashboard** (`/dashboard`, owner and admin): time-range switch (today / 7 days / 30 days / this month) with change vs the previous period; KPI tiles with sparklines that link to the underlying report; sales-vs-collections chart with crosshair tooltip and keyboard reading; clickable order pipeline; **production run explorer** (cost build-up of one packet up to the selling price, cost-per-packet by run — click a bar to switch run — and a planned-vs-actual variance chart with the tolerance band); stock health with reorder ticks and status labels; receivables ageing; "what to make next"; live activity feed; table view for charts; auto-refresh every minute. Plain SVG + JS, no chart library, works offline. Colours follow a colour-blind-safe validated palette, and every status carries an icon + label, not colour alone
 
 **Stretch goals done**
 
@@ -182,5 +190,7 @@ carried by the good packets, which is what makes the true cost per *sellable* pa
 | Salesman (mobile) | Production run variance & cost |
 | --- | --- |
 | ![](docs/screenshots/salesman-mobile.png) | ![](docs/screenshots/production-run.png) |
-| **Order with shortage (Distributor B)** | **Owner dashboard** |
+| **Order with shortage (Distributor B)** | **Interactive owner dashboard** |
 | ![](docs/screenshots/order-shortage.png) | ![](docs/screenshots/owner-dashboard.png) |
+
+![Dashboard with 7 weeks of demo data](docs/screenshots/owner-dashboard-demo-data.png)

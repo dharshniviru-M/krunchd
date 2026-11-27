@@ -12,9 +12,11 @@ from seed import seed
 DAY = "2026-11-27"
 
 
-def run(conn=None, verbose=True):
+def run(conn=None, verbose=True, after_seed=None):
     conn = conn or connect(":memory:")
     users, item = seed(conn)
+    if after_seed:
+        after_seed(conn, users, item)
     cust = {r["name"]: r["id"] for r in conn.execute("SELECT id,name FROM customers")}
     sup = conn.execute("SELECT id FROM suppliers WHERE name LIKE 'Sri Lakshmi%'").fetchone()["id"]
     out = {}
