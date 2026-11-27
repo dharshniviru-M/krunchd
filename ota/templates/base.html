@@ -31,6 +31,7 @@
       <button class="hamb" id="hamb" aria-label="Open menu">{{ icon('menu', 22) }}</button>
       <button class="searchbtn" id="openSearch" type="button">{{ icon('search', 17) }}<span class="t">{{ t('Search orders, invoices, customers…') }}</span><kbd>Ctrl K</kbd></button>
       <div class="tb-right">
+        {% if help_tips %}<button type="button" class="bell" id="helpBtn" aria-label="Help for this page" title="Help">?</button>{% endif %}
         <div class="bellwrap"><button type="button" class="bell" id="bell" aria-label="Notifications" aria-expanded="false">{{ icon('bell', 20) }}<span class="dotn" id="bellCount" hidden></span></button>
           <div class="bellpanel" id="bellPanel" hidden><div class="bph"><b>{{ t('Notifications') }}</b><span class="muted" id="bellSub"></span></div><ul id="bellList"></ul></div></div>
         {% block topactions %}{% if g.user.role=='salesman' %}<a class="btn" href="{{ url_for('sales_new') }}">{{ icon('plus', 16) }} {{ t('New order') }}</a>{% endif %}{% endblock %}</div>
@@ -38,6 +39,8 @@
     <main class="content">{% block body %}{% endblock %}</main>
   </div>
 </div>
+{% if help_tips %}<aside class="helpdrawer" id="helpDrawer" hidden aria-label="Help"><div class="bph"><b>💡 {{ help_tips.title }}</b><button type="button" class="ghost" id="helpClose" aria-label="Close">✕</button></div>
+<ol>{% for tip in help_tips.tips %}<li>{{ tip }}</li>{% endfor %}</ol><p class="muted" style="padding:0 1rem">Tip: press <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere to search.</p></aside>{% endif %}
 <div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Search">
   <div class="box"><div class="q">{{ icon('search', 20) }}<input id="cmdq" placeholder="{{ t('Type to search…') }}" autocomplete="off"><kbd>Esc</kbd></div>
   <ul id="cmdres"></ul><div class="hintbar"><span><kbd>↑</kbd> <kbd>↓</kbd> {{ t('move') }}</span><span><kbd>Enter</kbd> {{ t('open') }}</span></div></div>

@@ -2,7 +2,7 @@
 Role checks are enforced on every route with @roles(...)."""
 import io
 import os
-from datetime import date as _date
+from datetime import date as _date, timedelta
 from functools import wraps
 
 from flask import (Flask, g, request, session, redirect, url_for, render_template, flash, abort,
@@ -14,15 +14,18 @@ from .db import connect, init_schema
 from .money import fmt_money, fmt_bp, parse_rupees, paise_to_rupees
 from .units import fmt_qty, to_base, units_for, from_base, UnitError
 from .i18n import translate
+from .help import tips_for
 
-HOME = {"salesman": "sales_new", "admin": "orders", "production": "runs", "accountant": "reports_index",
+HOME = {"salesman": "sales_new", "admin": "today", "production": "today", "accountant": "reports_index",
         "owner": "dashboard"}
 
 NAV = [  # (group, endpoint, label, icon, roles)
+    ("Overview", "today", "Today", "check", {"admin", "production", "owner", "accountant"}),
     ("Overview", "dashboard", "Dashboard", "dashboard", {"owner", "admin"}),
     ("Sell", "sales_new", "New order", "cart", {"salesman"}),
     ("Sell", "sales_mine", "My orders", "list", {"salesman"}),
     ("Sell", "orders", "Orders", "orders", {"admin", "owner"}),
+    ("Sell", "customers", "Customers", "users", {"admin", "accountant", "owner", "salesman"}),
     ("Sell", "invoices", "Invoices", "invoice", {"admin", "accountant", "owner"}),
     ("Sell", "payments", "Payments", "rupee", {"admin"}),
     ("Make", "purchases", "Purchases", "truck", {"production", "admin"}),
@@ -35,7 +38,7 @@ NAV = [  # (group, endpoint, label, icon, roles)
     ("Admin", "masters", "Masters", "users", {"admin"}),
     ("Admin", "settings", "Settings", "settings", {"admin"}),
 ]
-SUB_EPS = {"orders": ("order_detail",), "invoices": ("invoice_detail",), "runs": ("run_detail", "run_new"),
+SUB_EPS = {"customers": ("customer_detail",), "orders": ("order_detail",), "invoices": ("invoice_detail",), "runs": ("run_detail", "run_new"),
            "reports_index": ("report",)}
 APP_NAME = "krunchd"
 
@@ -77,6 +80,7 @@ def create_app(db_path=None):
                     nav[-1][1].append((ep, label, ic, pending if ep == "orders" else 0))
         return dict(nav=nav, sub_eps=SUB_EPS, money=fmt_money, bp=fmt_bp, qty=fmt_qty, today=S.today(),
                     rupees=paise_to_rupees, lang=lang, t=lambda x: translate(x, lang), app_name=APP_NAME,
+                    help_tips=tips_for(request.endpoint, lang) if g.get("user") else None,
                     company=S.setting(db(), "company_name", ""))
 
     def roles(*allowed):
@@ -282,8 +286,12 @@ def create_app(db_path=None):
         moves = c.execute("SELECT * FROM stock_moves WHERE source_type='INVOICE' AND source_id=?", (iid,)).fetchall()
         share_text = (f"{S.setting(c, 'company_name')}: Invoice {inv['number']} dated {inv['date']} for "
                       f"{fmt_money(inv['total_paise'])}. PDF: {request.url_root.rstrip('/')}{url_for('invoice_pdf', iid=iid)}")
+        due = S.invoice_outstanding(c, iid)
+        upi = S.upi_link(c, due, inv["number"]) if inv["status"] == "POSTED" and due > 0 else None
+        if upi:
+            share_text += f"\nPay by UPI to {S.setting(c, 'upi_id')} (amount {fmt_money(due)})."
         return render_template("invoice_detail.html", inv=inv, lines=lines, pays=pays, cns=cns, moves=moves,
-                               due=S.invoice_outstanding(c, iid), share_text=share_text)
+                               due=due, share_text=share_text, qr=EX.qr_svg(upi) if upi else None)
 
     @app.route("/invoices/<int:iid>.pdf")
     @roles("admin", "accountant", "owner")
@@ -328,7 +336,7 @@ def create_app(db_path=None):
         if request.method == "POST":
             f = request.form
             lines = []
-            for i in range(5):
+            for i in range(6):
                 if not f.get(f"item_{i}") or not f.get(f"qty_{i}"):
                     continue
                 it = S.get_item(c, int(f[f"item_{i}"]))
@@ -340,7 +348,15 @@ def create_app(db_path=None):
             return redirect(url_for("purchases"))
         items = c.execute("SELECT * FROM items WHERE kind IN ('RAW','PACK') AND active=1 ORDER BY kind DESC, name").fetchall()
         rows = c.execute("""SELECT p.*, s.name supplier FROM purchases p JOIN suppliers s ON s.id=p.supplier_id ORDER BY p.id DESC""").fetchall()
-        return render_template("purchases.html", items=items, units={i["id"]: units_for(i) for i in items},
+        sugg = S.reorder_suggestions(c)
+        prefill = []
+        if request.args.get("fill"):
+            want = {int(x) for x in request.args.get("fill").split(",") if x.isdigit()}
+            for r in sugg:
+                if r["item"]["id"] in want and r["suggest"] > 0 and len(prefill) < 5:
+                    prefill.append({"item_id": r["item"]["id"], "unit": r["item"]["stock_unit"],
+                                    "qty": f'{from_base(r["suggest"], r["item"]["stock_unit"], r["item"]):f}', "rate": f'{paise_to_rupees(r["rate"])}'})
+        return render_template("purchases.html", items=items, units={i["id"]: units_for(i) for i in items}, sugg=sugg, prefill=prefill,
                                suppliers=c.execute("SELECT * FROM suppliers ORDER BY name").fetchall(), purchases=rows)
 
     # ------------------------------------------------------------ production
@@ -495,6 +511,16 @@ def create_app(db_path=None):
                 newp = parse_rupees(f["price"])
                 c.execute("UPDATE items SET sale_price_paise=? WHERE id=?", (newp, it["id"]))
                 S.audit(c, g.user["id"], "EDIT", "item_price", it["id"], {"old": it["sale_price_paise"], "new": newp})
+            elif f["action"] == "special_price":
+                cid, iid = int(f["customer_id"]), int(f["item_id"])
+                old = c.execute("SELECT price_paise FROM customer_prices WHERE customer_id=? AND item_id=?", (cid, iid)).fetchone()
+                if f.get("price"):
+                    new = parse_rupees(f["price"])
+                    c.execute("INSERT OR REPLACE INTO customer_prices(customer_id,item_id,price_paise) VALUES (?,?,?)", (cid, iid, new))
+                else:
+                    new = None
+                    c.execute("DELETE FROM customer_prices WHERE customer_id=? AND item_id=?", (cid, iid))
+                S.audit(c, g.user["id"], "EDIT", "special_price", cid, {"item_id": iid, "old": old[0] if old else None, "new": new})
             elif f["action"] == "credit":
                 cu = c.execute("SELECT * FROM customers WHERE id=?", (int(f["customer_id"]),)).fetchone()
                 new = parse_rupees(f["limit"] or "0")
@@ -509,7 +535,9 @@ def create_app(db_path=None):
                                items=c.execute("SELECT * FROM items ORDER BY kind DESC, code").fetchall(),
                                customers=c.execute("SELECT c.*, u.full_name sm FROM customers c LEFT JOIN users u ON u.id=c.salesman_id ORDER BY name").fetchall(),
                                suppliers=c.execute("SELECT * FROM suppliers ORDER BY name").fetchall(),
-                               salesmen=c.execute("SELECT * FROM users WHERE role='salesman'").fetchall())
+                               salesmen=c.execute("SELECT * FROM users WHERE role='salesman'").fetchall(),
+                               specials=c.execute("""SELECT cp.*, cu.name customer, it.name item, it.sale_price_paise list FROM customer_prices cp
+                                                     JOIN customers cu ON cu.id=cp.customer_id JOIN items it ON it.id=cp.item_id ORDER BY cu.name""").fetchall())
 
     # ------------------------------------------------------------ reports
     def _range():
@@ -561,7 +589,7 @@ def create_app(db_path=None):
     @app.route("/dashboard")
     @roles("owner", "admin")
     def dashboard():
-        return render_template("dashboard.html")
+        return render_template("dashboard.html", summary=S.daily_summary(db()))
 
     @app.route("/api/dashboard")
     @roles("owner", "admin")
@@ -599,7 +627,7 @@ def create_app(db_path=None):
     def settings():
         c = db()
         keys = ["company_name", "company_gstin", "company_address", "company_state", "company_state_code", "company_phone",
-                "company_email", "bank_details", "invoice_footer"]
+                "company_email", "bank_details", "invoice_footer", "upi_id"]
         if request.method == "POST" and request.form.get("action") == "targets":
             for u in c.execute("SELECT * FROM users WHERE role='salesman'").fetchall():
                 if f"target_{u['id']}" in request.form:
@@ -703,6 +731,100 @@ def create_app(db_path=None):
             data = S.batch_trace(c, b)
         return render_template("trace.html", batch=b, data=data, batches=S.all_batches(c))
 
+
+    # ------------------------------------------------------------ Today (action centre)
+    @app.route("/today")
+    @roles("admin", "production", "owner", "accountant")
+    def today():
+        c, role = db(), g.user["role"]
+        t = S.today()
+        k = {
+            "orders_today": c.execute("SELECT COUNT(*) FROM orders WHERE date=?", (t,)).fetchone()[0],
+            "to_approve": c.execute("SELECT COUNT(*) FROM orders WHERE status='SUBMITTED'").fetchone()[0],
+            "to_invoice": c.execute("SELECT COUNT(*) FROM orders WHERE status='APPROVED'").fetchone()[0],
+            "to_dispatch": c.execute("SELECT COUNT(*) FROM invoices WHERE status='POSTED' AND dispatched_on IS NULL").fetchone()[0],
+            "collected": c.execute("SELECT COALESCE(SUM(amount_paise),0) FROM payments WHERE date=?", (t,)).fetchone()[0],
+            "made": c.execute("SELECT COALESCE(SUM(actual_output),0) FROM production_runs WHERE status='POSTED' AND date=?", (t,)).fetchone()[0],
+            "fg": sum(S.balance(c, i["id"])[0] for i in c.execute("SELECT id FROM items WHERE kind='FG'")),
+        }
+        tasks = S.alerts(c, "admin" if role in ("owner", "accountant") else role, g.user["id"])
+        reorder = [r for r in S.reorder_suggestions(c) if r["urgent"] or r["suggest"]] if role in ("production", "admin") else []
+        return render_template("today.html", k=k, tasks=tasks, reorder=reorder, summary=S.daily_summary(c))
+
+    # ------------------------------------------------------------ customers
+    @app.route("/customers")
+    @roles("admin", "accountant", "owner", "salesman")
+    def customers():
+        c = db()
+        sql = "SELECT c.*, u.full_name sm FROM customers c LEFT JOIN users u ON u.id=c.salesman_id"
+        rows = c.execute(sql + (" WHERE c.salesman_id=?" if g.user["role"] == "salesman" else "") + " ORDER BY c.name",
+                         (g.user["id"],) if g.user["role"] == "salesman" else ()).fetchall()
+        data = []
+        for cu in rows:
+            last = c.execute("SELECT MAX(date) FROM orders WHERE customer_id=?", (cu["id"],)).fetchone()[0]
+            sales = c.execute("SELECT COALESCE(SUM(taxable_paise),0) FROM invoices WHERE status='POSTED' AND customer_id=?", (cu["id"],)).fetchone()[0]
+            data.append({"c": cu, "due": S.customer_outstanding(c, cu["id"]), "last": last, "sales": sales})
+        return render_template("customers.html", data=data)
+
+    def _customer_allowed(cid):
+        cu = db().execute("SELECT * FROM customers WHERE id=?", (cid,)).fetchone()
+        if not cu or (g.user["role"] == "salesman" and cu["salesman_id"] != g.user["id"]):
+            abort(404)
+        return cu
+
+    @app.route("/customers/<int:cid>")
+    @roles("admin", "accountant", "owner", "salesman")
+    def customer_detail(cid):
+        c, cu = db(), _customer_allowed(cid)
+        d2 = request.args.get("to") or S.today()
+        d1 = request.args.get("from") or _date.fromisoformat(d2).replace(day=1).isoformat()   # this month; older shown as opening balance
+        st = S.customer_statement(c, cid, d1, d2)
+        monthly = c.execute("""SELECT substr(date,1,7) m, SUM(taxable_paise) v, SUM((SELECT SUM(qty) FROM invoice_lines WHERE invoice_id=i.id)) q
+                                FROM invoices i WHERE customer_id=? AND status='POSTED' GROUP BY m ORDER BY m DESC LIMIT 6""", (cid,)).fetchall()
+        orders = c.execute("""SELECT o.*, (SELECT SUM(qty*rate_paise) FROM order_lines WHERE order_id=o.id) value FROM orders o
+                               WHERE customer_id=? ORDER BY id DESC LIMIT 8""", (cid,)).fetchall()
+        special = c.execute("""SELECT cp.price_paise, it.name, it.sale_price_paise FROM customer_prices cp JOIN items it ON it.id=cp.item_id
+                                WHERE customer_id=?""", (cid,)).fetchall()
+        due = S.customer_outstanding(c, cid)
+        upi = S.upi_link(c, due, f"{cu['name']} dues") if due > 0 else None
+        share = (f"Vanakkam {cu['name']} 🙏\nYour statement from {S.setting(c, 'company_name')} ({d1} to {d2}): balance due {fmt_money(st['closing'])}.\n"
+                 f"Statement PDF: {request.url_root.rstrip('/')}{url_for('statement_pdf', cid=cid, **{'from': d1, 'to': d2})}")
+        return render_template("customer_detail.html", cu=cu, st=st, d1=d1, d2=d2, monthly=monthly, orders=orders, special=special,
+                               due=due, credit=cu["credit_limit_paise"], share=share,
+                               qr=EX.qr_svg(upi) if upi else None)
+
+    @app.route("/customers/<int:cid>/statement.pdf")
+    @roles("admin", "accountant", "owner", "salesman")
+    def statement_pdf(cid):
+        c, cu = db(), _customer_allowed(cid)
+        d1, d2 = request.args.get("from", "2000-01-01"), request.args.get("to", S.today())
+        pdf = EX.statement_pdf(c, cu, S.customer_statement(c, cid, d1, d2), d1, d2)
+        return send_file(io.BytesIO(pdf), mimetype="application/pdf", download_name=f"statement-{cu['name'].replace(' ', '_')}-{d2}.pdf")
+
+    @app.route("/invoices/<int:iid>/challan.pdf")
+    @roles("admin", "accountant", "owner")
+    def challan_pdf(iid):
+        inv = db().execute("SELECT number FROM invoices WHERE id=?", (iid,)).fetchone()
+        return send_file(io.BytesIO(EX.challan_pdf(db(), iid)), mimetype="application/pdf",
+                         download_name="challan-" + inv["number"].replace("/", "-") + ".pdf")
+
+    # ------------------------------------------------------------ backup
+    @app.route("/settings/backup")
+    @roles("admin", "owner")
+    def backup():
+        import sqlite3, tempfile
+        tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+        tmp.close()
+        dst = sqlite3.connect(tmp.name)
+        db().backup(dst)
+        dst.close()
+        with open(tmp.name, "rb") as fh:
+            data = fh.read()
+        os.unlink(tmp.name)
+        S.audit(db(), g.user["id"], "BACKUP", "database", None, {"bytes": len(data)})
+        return send_file(io.BytesIO(data), mimetype="application/octet-stream",
+                         download_name=f"krunchd-backup-{S.today()}.db")
+
     return app
 
 
@@ -716,6 +838,7 @@ def ensure_db(path):
     else:
         conn = connect(path)
         init_schema(conn)
+        conn.execute("INSERT OR IGNORE INTO settings(key,value) VALUES ('upi_id','krunchd@examplebank')")
         # one-time rename for databases created before the krunchd rebrand
         r = conn.execute("SELECT value FROM settings WHERE key='company_name'").fetchone()
         if r and r["value"] == "Sri Annapoorna Snacks (demo)":

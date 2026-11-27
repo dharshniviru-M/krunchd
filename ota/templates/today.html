@@ -1,0 +1,45 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ t('Today') }}{% endblock %}{% block body %}
+<div class="hero-today">
+  <div><div class="muted" id="dateLine"></div><h1 id="greet" style="margin:.1rem 0 .3rem">Hello, {{ g.user.full_name }}</h1>
+  <div class="sub">{% if tasks %}You have <b>{{ tasks|length }}</b> thing{{ 's' if tasks|length != 1 }} to look at. Let's crunch through them 💪{% else %}All clear today. Nothing needs you right now ✨{% endif %}</div></div>
+  <div class="quick">
+    {% if g.user.role in ('admin',) %}<a class="qa" href="{{ url_for('orders', status='SUBMITTED') }}">{{ icon('orders', 22) }}<span>Approve orders</span></a>
+    <a class="qa" href="{{ url_for('payments') }}">{{ icon('rupee', 22) }}<span>Record payment</span></a>{% endif %}
+    {% if g.user.role in ('admin','production') %}<a class="qa" href="{{ url_for('purchases') }}">{{ icon('truck', 22) }}<span>Receive stock</span></a>{% endif %}
+    {% if g.user.role=='production' %}<a class="qa" href="{{ url_for('runs') }}">{{ icon('factory', 22) }}<span>Start a run</span></a>{% endif %}
+    {% if g.user.role in ('owner','accountant') %}<a class="qa" href="{{ url_for('reports_index') }}">{{ icon('chart', 22) }}<span>Reports</span></a>{% endif %}
+    <a class="qa" href="{{ url_for('trace') }}">{{ icon('search', 22) }}<span>Trace a batch</span></a>
+  </div>
+</div>
+<div class="statrow">
+  <div class="stat"><span>🧾</span><div><b>{{ k.orders_today }}</b><small>orders today</small></div></div>
+  <div class="stat"><span>✅</span><div><b>{{ k.to_approve }}</b><small>to approve</small></div></div>
+  <div class="stat"><span>🧮</span><div><b>{{ k.to_invoice }}</b><small>to invoice</small></div></div>
+  <div class="stat"><span>🚚</span><div><b>{{ k.to_dispatch }}</b><small>to dispatch</small></div></div>
+  <div class="stat"><span>🏭</span><div><b>{{ k.made }}</b><small>packets made today</small></div></div>
+  <div class="stat"><span>📦</span><div><b>{{ k.fg }}</b><small>packets in stock</small></div></div>
+  <div class="stat"><span>⇣</span><div><b>{{ money(k.collected) }}</b><small>collected today</small></div></div>
+</div>
+<div class="grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
+  <div class="card"><h2>📝 To-do</h2>
+    {% if tasks %}<ul class="todo">{% for a in tasks %}<li class="{{ a.level }}"><label class="tick"><input type="checkbox" aria-label="Mark as seen"><span></span></label>
+      <span class="bi">{{ a.icon }}</span><div style="flex:1;min-width:0"><b>{{ a.title }}</b><div class="muted">{{ a.sub }}</div></div><a class="btn sec" style="padding:.35rem .7rem;font-size:.8rem" href="{{ a.url }}">Open →</a></li>{% endfor %}</ul>
+    {% else %}<div class="empty-state"><div class="big">🎉</div>Nothing pending. Enjoy your chai ☕</div>{% endif %}
+  </div>
+  <div>
+    {% if reorder %}<div class="card"><h2>🛒 Smart reorder</h2><p class="muted" style="margin-top:0">Based on the last 30 days of use, to cover the next 15 days.</p>
+      <table class="plain">{% for r in reorder[:5] %}<tr><td><b>{{ r.item.name }}</b><div class="muted">{{ qty(r.on_hand, r.item) }} left{% if r.days_left is not none %} · ~{{ r.days_left|round(0)|int }} days{% endif %}</div></td>
+      <td class="n">{% if r.suggest %}<b>buy {{ qty(r.suggest, r.item) }}</b><div class="muted">≈ {{ money(r.cost) }}</div>{% else %}<span class="ok">enough</span>{% endif %}</td></tr>{% endfor %}</table>
+      <a class="btn" href="{{ url_for('purchases', fill=reorder|selectattr('suggest')|map(attribute='item.id')|join(',')) }}">{{ icon('truck', 16) }} Fill purchase form</a></div>{% endif %}
+    {% if g.user.role in ('admin','owner') %}<div class="card"><h2>📲 Today's summary</h2>
+      <pre class="summary">{{ summary }}</pre>
+      <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text={{ summary|urlencode }}">💬 Share on WhatsApp</a>
+      <button class="sec" type="button" onclick="navigator.clipboard.writeText(document.querySelector('.summary').innerText);this.textContent='Copied ✓'">Copy</button></div>{% endif %}
+  </div>
+</div>
+<script>
+(function(){const h=new Date().getHours();document.getElementById('greet').textContent=(h<12?'Good morning':h<17?'Good afternoon':'Good evening')+', {{ g.user.full_name }} 👋';
+document.getElementById('dateLine').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+document.querySelectorAll('.todo input').forEach(cb=>cb.addEventListener('change',()=>cb.closest('li').classList.toggle('done',cb.checked)));})();
+</script>
+{% endblock %}

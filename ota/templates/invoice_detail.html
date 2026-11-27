@@ -4,6 +4,7 @@
 <div class="actions noprint"><a class="btn" href="{{ url_for('invoice_pdf', iid=inv.id) }}">{{ icon('download', 16) }} PDF</a>
 <a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/{{ ('91'+inv.phone) if inv.phone else '' }}?text={{ share_text|urlencode }}">WhatsApp</a>
 <a class="btn sec" href="mailto:?subject={{ ('Invoice '+inv.number)|urlencode }}&body={{ share_text|urlencode }}">Email</a>
+<a class="btn sec" href="{{ url_for('challan_pdf', iid=inv.id) }}">📦 Delivery challan</a>
 <a class="btn sec" href="{{ url_for('einvoice_json', iid=inv.id) }}">e-Invoice JSON</a></div></div>
 <div class="tablewrap"><table><tr><th>Item</th><th>HSN</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Taxable</th><th class="n">GST %</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">IGST</th></tr>
 {% for l in lines %}<tr><td><b>{{ l.name }}</b></td><td>{{ l.hsn }}</td><td class="n">{{ l.qty }} pkt</td><td class="n">{{ money(l.rate_paise) }}</td><td class="n">{{ money(l.taxable_paise) }}</td>
@@ -20,7 +21,8 @@
 <div class="card"><h2>{{ icon('rupee', 18) }} Payments</h2>
 {% for p in pays %}<div style="display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid var(--line2)"><span>{{ p.number }} · {{ p.date }} · {{ p.mode }}</span><b>{{ money(p.amount_paise) }}</b></div>{% else %}<div class="muted">None yet</div>{% endfor %}
 {% for c in cns %}<p class="flag">Credit note {{ c.number }} · {{ c.date }} · {{ money(c.total_paise) }} · {{ c.reason }}</p>{% endfor %}
-<p style="font-size:1.1rem">Balance due: <b class="{{ 'flag' if due>0 else 'ok' }}">{{ money(due) }}</b></p>{% if g.user.role=='admin' and due>0 %}<a class="btn sec" href="{{ url_for('payments') }}">Record payment →</a>{% endif %}</div>
+<p style="font-size:1.1rem">Balance due: <b class="{{ 'flag' if due>0 else 'ok' }}">{{ money(due) }}</b></p>
+{% if qr %}<div style="display:flex;gap:1rem;align-items:center;margin-bottom:.8rem"><div class="qrbox" style="width:120px">{{ qr|safe }}</div><div class="muted">Scan with any UPI app to pay {{ money(due) }}.<br>The same QR is printed on the PDF.</div></div>{% endif %}{% if g.user.role=='admin' and due>0 %}<a class="btn sec" href="{{ url_for('payments') }}">Record payment →</a>{% endif %}</div>
 </div>
 {% if inv.status=='POSTED' and g.user.role=='admin' %}<details class="card noprint"><summary>Cancel invoice (issues a credit note)</summary>
 <form method="post" class="row"><div><input name="reason" placeholder="Reason" required style="width:100%"></div><div style="flex:0"><button class="warn" name="action" value="cancel">Cancel with credit note</button></div></form>

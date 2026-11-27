@@ -242,3 +242,39 @@ form.inline{display:inline}
 [data-theme=dark] .b-ON_HOLD{background:#3a2210;color:#ffb27a}[data-theme=dark] .b-INVOICED{background:#241d45;color:#b9a6ff}
 [data-theme=dark] .flash{border-color:transparent}
 [data-theme=dark] input[type=date]::-webkit-calendar-picker-indicator{filter:invert(.8)}
+
+/* ---------- Today page */
+.hero-today{display:flex;flex-wrap:wrap;gap:1.2rem;align-items:flex-end;justify-content:space-between;background:var(--side);color:#fff;border-radius:22px;padding:1.6rem 1.7rem;margin-bottom:1rem;position:relative;overflow:hidden}
+.hero-today::after{content:"";position:absolute;right:-90px;top:-120px;width:320px;height:320px;border-radius:50%;background:var(--grad);opacity:.55;filter:blur(6px)}
+.hero-today>*{position:relative;z-index:1}.hero-today h1{color:#fff}.hero-today .muted,.hero-today .sub{color:#c9c5dd}
+.quick{display:flex;gap:.6rem;flex-wrap:wrap}
+.qa{display:flex;flex-direction:column;align-items:center;gap:.35rem;width:104px;padding:.8rem .4rem;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#fff;text-decoration:none;font-size:.78rem;font-weight:600;text-align:center;transition:transform .12s,background .12s}
+.qa:hover{transform:translateY(-3px);background:rgba(255,255,255,.16);text-decoration:none}
+.statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:.7rem;margin-bottom:1rem}
+.stat{display:flex;gap:.7rem;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.8rem .9rem;box-shadow:var(--shadow)}
+.stat>span{font-size:1.3rem;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(255,154,31,.18),rgba(255,46,126,.14))}
+.stat b{display:block;font-size:1.25rem;letter-spacing:-.02em}.stat small{color:var(--ink2);font-size:.76rem}
+.todo{list-style:none;margin:0;padding:0}
+.todo li{display:flex;gap:.7rem;align-items:center;padding:.65rem .2rem;border-bottom:1px solid var(--line2);transition:opacity .2s}
+.todo li.done{opacity:.4}.todo li.done b{text-decoration:line-through}
+.todo .bi{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none}
+.todo .critical .bi{background:var(--crit-bg)}.todo .warning .bi{background:var(--warn-bg)}.todo .good .bi{background:var(--good-bg)}
+.tick{margin:0;position:relative;width:22px;height:22px;flex:none;cursor:pointer}.tick input{opacity:0;position:absolute;inset:0;cursor:pointer}
+.tick span{position:absolute;inset:0;border:2px solid var(--line);border-radius:7px;background:var(--surface)}
+.tick input:checked+span{background:var(--grad);border-color:transparent}.tick input:checked+span::after{content:"✓";color:#fff;font-weight:800;position:absolute;inset:0;display:grid;place-items:center;font-size:.8rem}
+.summary{white-space:pre-wrap;font:inherit;font-size:.86rem;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:.8rem;margin:0 0 .8rem}
+
+/* ---------- customers */
+.custgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem}
+.cust{display:block;color:inherit;text-decoration:none;margin:0;transition:transform .12s,box-shadow .12s,border-color .12s}
+.cust:hover{transform:translateY(-3px);box-shadow:0 10px 26px rgba(224,68,29,.13);border-color:#ffd2bf;text-decoration:none}
+.cust .ch{display:flex;gap:.7rem;align-items:center;margin-bottom:.8rem}
+.cstats{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.6rem}.cstats small{display:block;color:var(--ink2);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em}
+.qrbox{background:#fff;border-radius:14px;padding:10px;display:inline-block;max-width:200px}.qrbox svg{width:100%;height:auto;display:block}
+
+/* ---------- help drawer */
+.helpdrawer{position:fixed;right:1rem;top:4.4rem;width:min(380px,calc(100vw - 2rem));background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-lg);z-index:70;animation:tin .2s ease}
+.helpdrawer ol{margin:.6rem 0;padding:0 1.2rem 0 2.4rem}.helpdrawer li{margin:.5rem 0;font-size:.9rem;line-height:1.45}
+#helpBtn{font-weight:800;width:40px;height:40px;font-size:1rem}
+[data-theme=dark] .qrbox{background:#fff}
+@media(max-width:640px){.hero-today{padding:1.2rem}.qa{width:calc(33% - .4rem)}}

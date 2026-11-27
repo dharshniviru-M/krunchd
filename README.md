@@ -71,6 +71,7 @@ ota/web.py         Flask routes, role checks, search, settings
 ota/dashboard.py   data for the interactive dashboard
 ota/integrations.py Tally XML + GST e-invoice JSON
 ota/i18n.py        English -> Tamil labels
+ota/help.py        ? help tips per page (English / Tamil)
 ota/db.py          connection, transactions, small column migrations for older databases
 ota/templates/     screens;  ota/static/sales.js + sw.js = offline order capture
 seed.py            section-5 master data + opening stock
@@ -122,6 +123,15 @@ DESIGN.md          design note (data model, stock & BOM computation, costing)
 - [x] **WhatsApp payment reminders**: one tap opens WhatsApp with a polite message listing each unpaid invoice
 - [x] **Batch trace & recall** (`/trace`): for any batch, the run and latest material purchases it came from, every customer/invoice it went to (with a WhatsApp recall message), returns, and a timeline of all its movements
 - [x] **Salesman monthly targets & leaderboard**: targets set in Settings; progress card on the salesman's phone; 🥇🥈 leaderboard on the owner dashboard
+- [x] **Today page** (home for admin and production): greeting, quick-action buttons, live counts (to approve / invoice / dispatch, packets made, collected), a tick-off to-do list, smart reorder and today's summary
+- [x] **Customer 360**: card grid with what each shop bought, owes and credit used; customer page with running-balance **statement** (PDF + WhatsApp), monthly purchases, recent orders, special prices and a **pay-by-UPI QR**; salesmen see only their own shops
+- [x] **Smart reorder**: average daily use over the last 30 days (min. 7-day base) → days of stock left → quantity to buy to cover 15 days + reorder level, with last rate and supplier; one click pre-fills the purchase form
+- [x] **Delivery challan / packing slip PDF**: full cartons + loose packets, batch numbers and expiry packed (FEFO), sign-off lines
+- [x] **UPI QR** on the invoice page, invoice PDF and customer statement (UPI ID set in Settings)
+- [x] **Special prices per customer** (e.g. distributor rate); new orders pick them up automatically; changes audit-logged
+- [x] **Daily summary for WhatsApp**: orders, sales, collections, outstanding, runs with yield and cost/packet, low stock — one tap from Today or the dashboard
+- [x] **One-click backup** of the whole database (Settings), logged in the audit trail
+- [x] **? Help drawer** on every main page, in English and Tamil for floor/salesman screens
 - [x] **Dark mode** 🌙 (its own validated dark palette for charts, not an automatic invert), remembered per browser
 - [x] Redesigned UI: sidebar with icons, toasts, mobile drawer, installable as a phone app (PWA manifest + service worker)
 
@@ -225,6 +235,10 @@ carried by the good packets, which is what makes the true cost per *sellable* pa
 ![](docs/screenshots/owner-dashboard.png)
 
 ![Dashboard with 7 weeks of demo data](docs/screenshots/owner-dashboard-demo-data.png)
+
+| Today (admin home) | Customers |
+| --- | --- |
+| ![](docs/screenshots/today.png) | ![](docs/screenshots/customers.png) |
 
 | Dark mode | Notifications |
 | --- | --- |

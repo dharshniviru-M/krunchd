@@ -159,5 +159,106 @@ def invoice_pdf(conn, invoice_id, title="TAX INVOICE"):
               Paragraph(f"<i>{setting(conn, 'invoice_footer', '') or ''}</i>", b), Spacer(1, 8 * mm),
               Paragraph("Certified that the particulars given above are true and correct. &nbsp;&nbsp; For "
                         f"{setting(conn, 'company_name')} &mdash; Authorised signatory", b)]
+    from .services import upi_link, invoice_outstanding
+    due = invoice_outstanding(conn, invoice_id)
+    link = upi_link(conn, due, inv["number"]) if inv["status"] == "POSTED" and due > 0 else None
+    if link:
+        story += [Spacer(1, 4 * mm), Table([[qr_drawing(link, 28), Paragraph(f"<b>Scan to pay {m(due)} by UPI</b><br/>"
+                  f"{setting(conn, 'upi_id')}<br/>Any UPI app: GPay, PhonePe, Paytm, BHIM", b)]], colWidths=[34 * mm, 120 * mm],
+                  style=[("VALIGN", (0, 0), (-1, -1), "MIDDLE")])]
+    doc.build(story)
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------- QR, statement, challan
+def qr_drawing(text, size_mm=32):
+    from reportlab.graphics.barcode.qr import QrCodeWidget
+    from reportlab.graphics.shapes import Drawing
+    w = QrCodeWidget(text)
+    x1, y1, x2, y2 = w.getBounds()
+    s = size_mm * mm
+    d = Drawing(s, s, transform=[s / (x2 - x1), 0, 0, s / (y2 - y1), 0, 0])
+    d.add(w)
+    return d
+
+
+def qr_svg(text, px=180):
+    from reportlab.graphics import renderSVG
+    d = qr_drawing(text, size_mm=px / mm * 0.75)
+    return renderSVG.drawToString(d)
+
+
+def _header(conn, title, ss):
+    from .services import setting
+    return [Paragraph(f"<font size=16 color='#e0441d'><b>{setting(conn, 'company_name')}</b></font>", ss["BodyText"]),
+            Paragraph(f"{setting(conn, 'company_address', '')}<br/>GSTIN {setting(conn, 'company_gstin', '')} · "
+                      f"{setting(conn, 'company_phone', '') or ''}", ss["BodyText"]),
+            Spacer(1, 3 * mm), Paragraph(title, ss["Heading2"])]
+
+
+def statement_pdf(conn, customer, st, d1, d2):
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=14 * mm, rightMargin=14 * mm, topMargin=12 * mm, bottomMargin=12 * mm,
+                            title=f"Statement {customer['name']}")
+    ss = getSampleStyleSheet()
+    m = lambda p: fmt_money(p, "Rs. ")
+    story = _header(conn, "Statement of account", ss)
+    story.append(Paragraph(f"<b>{customer['name']}</b> · GSTIN {customer['gstin'] or 'Unregistered'} · {customer['state_name']}<br/>"
+                           f"Period {d1} to {d2}", ss["BodyText"]))
+    story.append(Spacer(1, 4 * mm))
+    rows = [["Date", "Particulars", "Reference", "Debit", "Credit", "Balance"],
+            [d1, "Opening balance", "", "", "", m(st["opening"])]]
+    for r in st["rows"]:
+        rows.append([r["date"], r["kind"], r["ref"], m(r["dr"]) if r["dr"] else "", m(r["cr"]) if r["cr"] else "", m(r["balance"])])
+    rows.append(["", "Total / closing", "", m(st["dr"]), m(st["cr"]), m(st["closing"])])
+    t = Table(rows, repeatRows=1, colWidths=[22 * mm, 34 * mm, 48 * mm, 26 * mm, 26 * mm, 28 * mm])
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#fff1ea")),
+                           ("FONTSIZE", (0, 0), (-1, -1), 8.5), ("ALIGN", (3, 1), (-1, -1), "RIGHT"),
+                           ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold")]))
+    story += [t, Spacer(1, 5 * mm)]
+    from .services import upi_link
+    link = upi_link(conn, st["closing"], f"{customer['name']} dues") if st["closing"] > 0 else None
+    note = f"<b>Balance due: {m(st['closing'])}</b>" if st["closing"] > 0 else "<b>No balance due. Thank you!</b>"
+    story.append(Paragraph(note, ss["Heading3"]))
+    if link:
+        story += [Paragraph("Scan to pay by UPI:", ss["BodyText"]), qr_drawing(link, 30)]
+    doc.build(story)
+    return buf.getvalue()
+
+
+def challan_pdf(conn, invoice_id):
+    from .services import setting
+    inv = conn.execute("""SELECT i.*, c.name, c.address, c.phone, c.state_name FROM invoices i JOIN customers c ON c.id=i.customer_id
+                           WHERE i.id=?""", (invoice_id,)).fetchone()
+    lines = conn.execute("""SELECT l.qty, it.name, it.carton_qty, it.hsn FROM invoice_lines l JOIN items it ON it.id=l.item_id
+                             WHERE invoice_id=?""", (invoice_id,)).fetchall()
+    batches = conn.execute("""SELECT m.batch_no, m.expiry_date, -SUM(m.qty_base) q, it.name FROM stock_moves m JOIN items it ON it.id=m.item_id
+                               WHERE m.source_type='INVOICE' AND m.source_id=? GROUP BY m.item_id, m.batch_no""", (invoice_id,)).fetchall()
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=14 * mm, rightMargin=14 * mm, topMargin=12 * mm, bottomMargin=12 * mm,
+                            title=f"Delivery challan {inv['number']}")
+    ss = getSampleStyleSheet()
+    story = _header(conn, "Delivery challan / packing slip", ss)
+    story.append(Paragraph(f"Against invoice <b>{inv['number']}</b> dated {inv['date']}<br/>Deliver to: <b>{inv['name']}</b>, "
+                           f"{inv['address'] or ''}, {inv['state_name']} · {inv['phone'] or ''}<br/>"
+                           f"Vehicle: {inv['vehicle_no'] or '________'} · Dispatch date: {inv['dispatched_on'] or '________'}", ss["BodyText"]))
+    story.append(Spacer(1, 4 * mm))
+    rows = [["Item", "HSN", "Packets", "Full cartons", "Loose packets"]]
+    for l in lines:
+        c, r = divmod(l["qty"], l["carton_qty"]) if l["carton_qty"] else (0, l["qty"])
+        rows.append([l["name"], l["hsn"], str(l["qty"]), str(c), str(r)])
+    t = Table(rows, colWidths=[60 * mm, 22 * mm, 25 * mm, 30 * mm, 30 * mm])
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.black), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#fff1ea")),
+                           ("FONTSIZE", (0, 0), (-1, -1), 10), ("ALIGN", (2, 1), (-1, -1), "CENTER")]))
+    story += [t, Spacer(1, 4 * mm)]
+    if batches:
+        brow = [["Batch", "Item", "Expiry", "Packets"]] + [[b["batch_no"], b["name"], b["expiry_date"] or "", str(b["q"])] for b in batches]
+        bt = Table(brow, colWidths=[55 * mm, 50 * mm, 30 * mm, 25 * mm])
+        bt.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.4, colors.grey), ("FONTSIZE", (0, 0), (-1, -1), 9)]))
+        story += [Paragraph("Batches packed (first-expiry-first-out)", ss["Heading4"]), bt]
+    else:
+        story.append(Paragraph("<i>Batches are assigned when dispatch is recorded.</i>", ss["BodyText"]))
+    story += [Spacer(1, 16 * mm), Table([["Packed by", "Driver", "Received by (sign & seal)"]], colWidths=[60 * mm, 55 * mm, 60 * mm],
+                                        style=[("LINEABOVE", (0, 0), (-1, 0), 0.6, colors.black), ("FONTSIZE", (0, 0), (-1, -1), 9)])]
     doc.build(story)
     return buf.getvalue()

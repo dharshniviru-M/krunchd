@@ -132,3 +132,47 @@ def test_whatsapp_reminder_link(cl):
     login(cl, "admin")
     page = cl.get("/payments").data.decode()
     assert "wa.me/919000000001" in page and "Remind" in page and "INV/2026-27/0001%20dated" in page
+
+
+def test_today_page_per_role(cl):
+    for u in ("admin", "production", "owner", "accountant"):
+        login(cl, u)
+        page = cl.get("/today").data
+        assert cl.get("/today").status_code == 200 and b"To-do" in page, u
+    login(cl, "production")
+    assert b"Smart reorder" in cl.get("/today").data
+    login(cl, "salesman_a")
+    assert cl.get("/today").status_code == 403
+
+
+def test_customer_pages_and_statement(cl):
+    login(cl, "admin")
+    page = cl.get("/customers/1?from=2026-11-01&to=2026-11-30").data
+    assert "₹3,875.00".encode() in page and b"Scan to pay" in page and b"<svg" in page
+    assert cl.get("/customers/1/statement.pdf?from=2026-11-01&to=2026-11-30").data[:4] == b"%PDF"
+    login(cl, "salesman_a")
+    assert b"Retailer A" in cl.get("/customers").data and b"Distributor B" not in cl.get("/customers").data
+    assert cl.get("/customers/2").status_code == 404      # not his customer
+
+
+def test_challan_and_backup(cl):
+    login(cl, "admin")
+    assert cl.get("/invoices/1/challan.pdf").data[:4] == b"%PDF"
+    data = cl.get("/settings/backup").data
+    assert data[:15] == b"SQLite format 3"
+
+
+def test_special_price_used_for_new_orders(cl):
+    login(cl, "admin")
+    cl.post("/masters", data={"action": "special_price", "customer_id": 2, "item_id": 6, "price": "46"})
+    login(cl, "salesman_b")
+    oid = cl.post("/api/orders", json={"customer_id": 2, "lines": [{"item_id": 6, "qty": 10}]}).get_json()["id"]
+    conn = connect(cl.application.config["DB"])
+    assert conn.execute("SELECT rate_paise FROM order_lines WHERE order_id=?", (oid,)).fetchone()[0] == 4600
+
+
+def test_reorder_prefill_and_help(cl):
+    login(cl, "production")
+    page = cl.get("/purchases?fill=1,2").data
+    assert b'value="16"' in page or b"Smart reorder" in page
+    assert b"helpBtn" in page and b"Receiving raw material" in page

@@ -67,6 +67,7 @@ def seed(conn):
             "company_phone": "+91 90000 12345", "company_email": "hello@krunchd.example",
             "bank_details": "Bank: Example Bank, A/c 0000 0000 0000, IFSC EXMP0000123",
             "invoice_footer": "Thank you for crunching with us!",
+            "upi_id": "krunchd@examplebank",
             "variance_tolerance_bp": "300",
         }.items():
             conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)", (k, v))

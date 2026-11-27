@@ -52,6 +52,14 @@
     loadAlerts(); setInterval(() => { if (!document.hidden) loadAlerts(); }, 60000);
   }
 
+  // ---------- help drawer
+  const hb = $('#helpBtn'), hd = $('#helpDrawer');
+  if (hb && hd) {
+    hb.addEventListener('click', e => { e.stopPropagation(); hd.hidden = !hd.hidden; });
+    $('#helpClose').addEventListener('click', () => { hd.hidden = true; });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hd.hidden = true; });
+  }
+
   // ---------- command palette
   const box = $('#cmdk'); if (!box) return;
   const q = $('#cmdq'), ul = $('#cmdres');

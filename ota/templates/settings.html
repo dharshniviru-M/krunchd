@@ -11,6 +11,7 @@
  </div>
  <div class="card"><h2>Invoice &amp; production</h2>
   <label>Bank details (printed on invoice)</label><textarea name="bank_details" rows="2" style="width:100%">{{ v.bank_details }}</textarea>
+  <label>UPI ID (for the pay-by-QR on invoices)</label><input name="upi_id" value="{{ v.upi_id }}" placeholder="yourshop@bank" style="width:100%">
   <label>Invoice footer note</label><input name="invoice_footer" value="{{ v.invoice_footer }}" style="width:100%">
   <label>Variance tolerance (%)</label><input name="tolerance" value="{{ v.tolerance }}" inputmode="decimal" style="width:8rem">
   <p class="muted">Production lines and yield beyond this ± % are flagged. Existing runs keep the tolerance they were posted with.</p>
@@ -28,5 +29,6 @@
 <button>Save targets</button></form>
 <h2>Exports</h2>
 <div class="card"><p style="margin-top:0">Tally import file (Sales vouchers) for this month: <a class="btn sec" href="{{ url_for('tally_xml') }}">{{ icon('download', 16) }} Tally XML</a></p>
-<p class="muted" style="margin-bottom:0">E-invoice JSON is on every invoice page.</p></div>
+<p class="muted">E-invoice JSON and delivery challan are on every invoice page.</p>
+<p style="margin-bottom:0">💾 Full backup of all data (one file, open with any SQLite tool): <a class="btn" href="{{ url_for('backup') }}">{{ icon('download', 16) }} Download backup</a></p></div>
 {% endblock %}

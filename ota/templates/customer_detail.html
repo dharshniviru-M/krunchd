@@ -1,0 +1,28 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ cu.name }}{% endblock %}{% block body %}
+<div class="page-head"><div style="display:flex;gap:.9rem;align-items:center"><span class="avatar" style="width:54px;height:54px;font-size:1.4rem;border-radius:16px">{{ cu.name[:1] }}</span>
+<div><h1>{{ cu.name }}</h1><div class="sub">{{ cu.ctype|title }} · {{ cu.state_name }} ({{ cu.state_code }}) · GSTIN {{ cu.gstin or 'Unregistered' }}{% if cu.phone %} · 📞 {{ cu.phone }}{% endif %}</div></div></div>
+<div class="actions">{% if g.user.role=='salesman' %}<a class="btn" href="{{ url_for('sales_new', customer=cu.id) }}">{{ icon('plus', 16) }} New order</a>{% endif %}
+<a class="btn sec" href="{{ url_for('statement_pdf', cid=cu.id, **{'from': d1, 'to': d2}) }}">{{ icon('download', 16) }} Statement PDF</a>
+<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/{{ ('91'+cu.phone) if cu.phone else '' }}?text={{ share|urlencode }}">💬 Send statement</a></div></div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:1rem">
+<div class="card kpi"><div class="l">Balance due</div><div class="v {{ 'flag' if due>0 else 'ok' }}">{{ money(due) }}</div></div>
+<div class="card kpi"><div class="l">Credit limit</div><div class="v">{{ money(credit) if credit else '—' }}</div>{% if credit %}<div class="prog" style="margin-top:.5rem"><i style="width:{{ [100,(due*100/credit)|int]|min if due>0 else 0 }}%"></i></div>{% endif %}</div>
+<div class="card kpi"><div class="l">Bought (last 6 months)</div><div class="v">{{ money(monthly|sum(attribute='v')) }}</div><div class="muted">{{ monthly|sum(attribute='q') or 0 }} packets</div></div>
+{% if special %}<div class="card kpi"><div class="l">Special price</div>{% for s in special %}<div class="v" style="font-size:1.2rem">{{ money(s.price_paise) }}</div><div class="muted">{{ s.name }} · list {{ money(s.sale_price_paise) }}</div>{% endfor %}</div>{% endif %}
+</div>
+<div class="grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+<div class="card"><h2>Statement of account</h2>
+<form class="row noprint" style="margin-bottom:.6rem"><div><label>From</label><input type="date" name="from" value="{{ d1 }}"></div><div><label>To</label><input type="date" name="to" value="{{ d2 }}"></div><div style="flex:0"><button class="sec">Show</button></div></form>
+<table class="plain"><tr><th>Date</th><th>Particulars</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th></tr>
+<tr><td class="muted" style="white-space:nowrap">{{ d1 }}</td><td class="muted">Opening balance</td><td></td><td></td><td class="n">{{ money(st.opening) }}</td></tr>
+{% for r in st.rows %}<tr><td style="white-space:nowrap">{{ r.date }}</td><td>{{ r.kind }}<br>{% if r.url and g.user.role!='salesman' %}<a href="{{ r.url }}">{{ r.ref }}</a>{% else %}<span class="muted">{{ r.ref }}</span>{% endif %}</td>
+<td class="n">{{ money(r.dr) if r.dr }}</td><td class="n ok">{{ money(r.cr) if r.cr }}</td><td class="n"><b>{{ money(r.balance) }}</b></td></tr>{% endfor %}
+<tr><th colspan="2">Closing</th><th class="n">{{ money(st.dr) }}</th><th class="n">{{ money(st.cr) }}</th><th class="n">{{ money(st.closing) }}</th></tr></table></div>
+<div>
+{% if qr %}<div class="card" style="text-align:center"><h2>Scan to pay {{ money(due) }}</h2><div class="qrbox">{{ qr|safe }}</div><div class="muted">Any UPI app · show this to the shop owner</div></div>{% endif %}
+<div class="card"><h2>Monthly purchases</h2>{% set mx = monthly|map(attribute='v')|max if monthly else 1 %}
+{% for m in monthly %}<div style="display:grid;grid-template-columns:4.5rem 1fr auto;gap:.6rem;align-items:center;margin:.35rem 0"><span class="muted">{{ m.m }}</span><div class="prog"><i style="width:{{ (m.v*100/mx)|int }}%"></i></div><b style="font-size:.85rem">{{ money(m.v) }}</b></div>{% else %}<p class="muted">No invoices yet</p>{% endfor %}</div>
+<div class="card"><h2>Recent orders</h2>{% for o in orders %}<div style="display:flex;justify-content:space-between;gap:.5rem;padding:.35rem 0;border-bottom:1px solid var(--line2)">
+<span>{% if g.user.role in ('admin','owner') %}<a href="{{ url_for('order_detail', oid=o.id) }}">{{ o.number }}</a>{% else %}{{ o.number }}{% endif %} <span class="muted">{{ o.date }}</span></span><span><span class="badge b-{{ o.status }}">{{ o.status|replace('_',' ')|lower }}</span> <b>{{ money(o.value) }}</b></span></div>{% else %}<p class="muted">No orders</p>{% endfor %}</div>
+</div></div>
+{% endblock %}

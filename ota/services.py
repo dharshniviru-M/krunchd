@@ -817,3 +817,103 @@ def alerts(conn, role, user_id=None):
     order = {"critical": 0, "warning": 1, "good": 2}
     out.sort(key=lambda a: order[a["level"]])
     return out
+
+
+# ---------------------------------------------------------------- customer statement
+def customer_statement(conn, customer_id, d1, d2):
+    """Running-balance ledger for one customer: invoices (Dr), credit notes and payments (Cr)."""
+    def bal_before(d):
+        inv = conn.execute("SELECT COALESCE(SUM(total_paise),0) FROM invoices WHERE customer_id=? AND date<?", (customer_id, d)).fetchone()[0]
+        cn = conn.execute("""SELECT COALESCE(SUM(cn.total_paise),0) FROM credit_notes cn JOIN invoices i ON i.id=cn.invoice_id
+                              WHERE i.customer_id=? AND cn.date<?""", (customer_id, d)).fetchone()[0]
+        pay = conn.execute("SELECT COALESCE(SUM(amount_paise),0) FROM payments WHERE customer_id=? AND date<?", (customer_id, d)).fetchone()[0]
+        return inv - cn - pay
+    opening = bal_before(d1)
+    rows = []
+    for r in conn.execute("SELECT id, date, number, total_paise FROM invoices WHERE customer_id=? AND date BETWEEN ? AND ?", (customer_id, d1, d2)):
+        rows.append({"date": r["date"], "kind": "Invoice", "ref": r["number"], "dr": r["total_paise"], "cr": 0, "url": f"/invoices/{r['id']}"})
+    for r in conn.execute("""SELECT cn.date, cn.number, cn.total_paise, i.id iid FROM credit_notes cn JOIN invoices i ON i.id=cn.invoice_id
+                              WHERE i.customer_id=? AND cn.date BETWEEN ? AND ?""", (customer_id, d1, d2)):
+        rows.append({"date": r["date"], "kind": "Credit note", "ref": r["number"], "dr": 0, "cr": r["total_paise"], "url": f"/invoices/{r['iid']}"})
+    for r in conn.execute("""SELECT p.date, p.number, p.amount_paise, p.mode, i.number inv FROM payments p LEFT JOIN invoices i ON i.id=p.invoice_id
+                              WHERE p.customer_id=? AND p.date BETWEEN ? AND ?""", (customer_id, d1, d2)):
+        rows.append({"date": r["date"], "kind": f"Payment ({r['mode']})", "ref": r["number"] + (f" → {r['inv']}" if r["inv"] else ""),
+                     "dr": 0, "cr": r["amount_paise"], "url": None})
+    order = {"Invoice": 0, "Credit note": 1}
+    rows.sort(key=lambda x: (x["date"], order.get(x["kind"], 2), x["ref"]))
+    bal = opening
+    for x in rows:
+        bal += x["dr"] - x["cr"]
+        x["balance"] = bal
+    return {"opening": opening, "rows": rows, "closing": bal,
+            "dr": sum(x["dr"] for x in rows), "cr": sum(x["cr"] for x in rows)}
+
+
+# ---------------------------------------------------------------- smart reorder
+def reorder_suggestions(conn, cover_days=15, window_days=30):
+    """For each raw / packing item: average daily use over the last `window_days`, days of stock left,
+    and how much to buy so stock covers `cover_days` plus the reorder level."""
+    t = _date.fromisoformat(today())
+    since = (t - timedelta(days=window_days)).isoformat()
+    out = []
+    for it in conn.execute("SELECT * FROM items WHERE kind IN ('RAW','PACK') AND active=1 ORDER BY kind DESC, name"):
+        q, _ = balance(conn, it["id"])
+        used = -conn.execute("SELECT COALESCE(SUM(qty_base),0) FROM stock_moves WHERE item_id=? AND move_type='PROD_ISSUE' AND date>?",
+                             (it["id"], since)).fetchone()[0]
+        first = conn.execute("SELECT MIN(date) FROM stock_moves WHERE item_id=? AND move_type='PROD_ISSUE' AND date>?", (it["id"], since)).fetchone()[0]
+        days = max(7, (t - _date.fromisoformat(first)).days + 1) if first else window_days   # >=1 week, so one run is not read as a daily rate
+        per_day = used / days if used else 0
+        need = per_day * cover_days + it["reorder_level"] - q
+        _, f = factor(it["stock_unit"], it)
+        step = f if f > 1 else (50 if it["base_unit"] == "pcs" else 1)      # whole kg / L, 50s of pcs
+        suggest = int(math.ceil(need / step) * step) if need > 0 else 0
+        last = conn.execute("""SELECT l.rate_paise, p.supplier_id, s.name, p.date FROM purchase_lines l JOIN purchases p ON p.id=l.purchase_id
+                                JOIN suppliers s ON s.id=p.supplier_id WHERE l.item_id=? ORDER BY p.date DESC, p.id DESC LIMIT 1""",
+                            (it["id"],)).fetchone()
+        rate = last["rate_paise"] if last else avg_rate_paise(conn, it["id"])
+        out.append({"item": it, "on_hand": q, "per_day": per_day, "days_left": (q / per_day) if per_day else None,
+                    "suggest": suggest, "rate": rate, "cost": mul_div(suggest, rate, f),
+                    "supplier_id": last["supplier_id"] if last else None, "supplier": last["name"] if last else None,
+                    "urgent": bool(per_day) and q / per_day < 7 or q <= it["reorder_level"]})
+    return out
+
+
+# ---------------------------------------------------------------- daily summary (WhatsApp)
+def daily_summary(conn, day=None):
+    day = day or today()
+    company = setting(conn, "company_name", "")
+    sales = conn.execute("SELECT COALESCE(SUM(taxable_paise),0), COUNT(*) FROM invoices WHERE status='POSTED' AND date=?", (day,)).fetchone()
+    coll = conn.execute("SELECT COALESCE(SUM(amount_paise),0) FROM payments WHERE date=?", (day,)).fetchone()[0]
+    orders = conn.execute("SELECT COUNT(*) FROM orders WHERE date=?", (day,)).fetchone()[0]
+    pending = conn.execute("SELECT COUNT(*) FROM orders WHERE status IN ('SUBMITTED','ON_HOLD')").fetchone()[0]
+    runs = conn.execute("""SELECT r.id, r.number, r.actual_output, r.planned_output, r.yield_variance_bp, i.name FROM production_runs r
+                            JOIN items i ON i.id=r.product_id WHERE r.status='POSTED' AND r.date=?""", (day,)).fetchall()
+    outstanding = sum(customer_outstanding(conn, c["id"]) for c in conn.execute("SELECT id FROM customers"))
+    lines = [f"📊 *{company}* — {day}", "",
+             f"🧾 Orders taken: {orders} (waiting approval: {pending})",
+             f"💰 Sales invoiced: {fmt_money(sales[0])} ({sales[1]} invoices, before GST)",
+             f"⇣ Collected: {fmt_money(coll)}",
+             f"⏳ Total outstanding: {fmt_money(outstanding)}", ""]
+    if runs:
+        for r in runs:
+            c = run_costing(conn, r["id"])
+            lines.append(f"🏭 {r['number']} {r['name']}: {r['actual_output']}/{r['planned_output']} pkt "
+                         f"({r['yield_variance_bp'] / 100:+.1f}%), cost {fmt_money(c['per_packet'])}/pkt")
+    else:
+        lines.append("🏭 No production today")
+    low = low_stock(conn)
+    if low:
+        lines.append("")
+        lines.append("📦 Low stock: " + ", ".join(f"{it['name']} ({fmt_qty(q, it)})" for it, q in low))
+    lines += ["", "— sent from krunchd"]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- UPI
+def upi_link(conn, amount_paise, note):
+    from urllib.parse import quote
+    vpa = setting(conn, "upi_id", "")
+    if not vpa:
+        return None
+    return (f"upi://pay?pa={quote(vpa)}&pn={quote(setting(conn, 'company_name', ''))}"
+            f"&am={amount_paise / 100:.2f}&cu=INR&tn={quote(note)}")

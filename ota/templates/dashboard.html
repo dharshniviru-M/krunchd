@@ -89,7 +89,8 @@
     </div>
     <div class="dtools"><span id="updated"></span>
       <label style="display:inline-flex;gap:.3rem;align-items:center;margin:0"><input type="checkbox" id="auto" checked> auto-refresh</label>
-      <button class="iconbtn" id="refresh" title="Refresh now">↻ Refresh</button></div>
+      <button class="iconbtn" id="refresh" title="Refresh now">↻ Refresh</button>
+      <a class="iconbtn" target="_blank" rel="noopener" href="https://wa.me/?text={{ summary|urlencode }}" title="Send today's summary on WhatsApp">💬 Share today</a></div>
   </div>
 
   <div class="kpis" id="kpis">{% for i in range(6) %}<div class="kpi"><div class="skeleton"></div><div class="skeleton" style="margin-top:.6rem;height:2rem"></div></div>{% endfor %}</div>
