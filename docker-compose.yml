@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      OTA_SECRET: change-me-in-production
+    volumes:
+      - otadata:/data
+volumes:
+  otadata:
