@@ -1,27 +1,30 @@
-{% extends 'base.html' %}{% block body %}<h1>{{ run.number }} · {{ run.product }} <span class="badge b-{{ run.status }}">{{ run.status }}</span></h1>
-<p>Date {{ run.date }} · Batch <b>{{ run.batch_no }}</b> · Expiry {{ run.expiry_date or '-' }} · Batches {{ run.batch_milli/1000 }} · Tolerance ±{{ bp(run.tolerance_bp, False) }}</p>
-<div class="grid"><div class="card kpi"><div class="l">Expected output</div><div class="v">{{ run.planned_output }} pkt</div></div>
-<div class="card kpi"><div class="l">Actual good output</div><div class="v">{{ run.actual_output }} pkt</div></div>
-<div class="card kpi"><div class="l">Yield variance</div><div class="v {{ 'flag' if run.yield_flagged else 'ok' }}">{{ bp(run.yield_variance_bp) }} {{ '⚠' if run.yield_flagged }}</div></div>
-<div class="card kpi"><div class="l">Cost per packet</div><div class="v">{{ money(cost.per_packet) }}</div><div class="muted">margin {{ money(cost.margin) }} ({{ bp(cost.margin_bp, False) }})</div></div></div>
-<h2>Planned vs actual consumption</h2>
-<table><tr><th>Material</th><th class="n">Planned</th><th class="n">Actual</th><th class="n">of which damaged</th><th class="n">Variance</th><th>Flag</th><th class="n">Cost (wtd avg)</th></tr>
-{% for l in lines %}<tr><td>{{ l.name }}</td><td class="n">{{ qty(l.planned_qty_base, l) }}</td><td class="n">{{ qty(l.actual_qty_base, l) }}</td><td class="n">{{ qty(l.wastage_qty_base, l) if l.wastage_qty_base else '' }}</td>
-<td class="n {{ 'flag' if l.flagged }}">{{ bp(l.variance_bp) }}</td><td>{% if l.flagged %}<span class="flag">beyond tolerance</span>{% else %}<span class="ok">ok</span>{% endif %}</td><td class="n">{{ money(l.value_paise) }}</td></tr>{% endfor %}
-<tr><th colspan="6">Materials total</th><th class="n">{{ money(run.material_cost_paise) }}</th></tr></table>
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ run.number }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ run.number }} · {{ run.product }} <span class="badge b-{{ run.status }}">{{ run.status }}</span></h1>
+<div class="sub">{{ run.date }} · {{ t('Batch') }} <b>{{ run.batch_no }}</b> · {{ t('Expiry') }} {{ run.expiry_date or '-' }} · {{ run.batch_milli/1000 }} {{ t('Batches')|lower }} · tolerance ±{{ bp(run.tolerance_bp, False) }}</div></div>
+<div class="actions"><a class="btn sec" href="{{ url_for('runs') }}">← All runs</a></div></div>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:1rem">
+<div class="card kpi"><div class="l">{{ t('Expected output') }}</div><div class="v">{{ run.planned_output }} <small class="muted">pkt</small></div></div>
+<div class="card kpi"><div class="l">{{ t('Actual good output') }}</div><div class="v">{{ run.actual_output }} <small class="muted">pkt</small></div></div>
+<div class="card kpi"><div class="l">{{ t('Yield variance') }}</div><div class="v {{ 'flag' if run.yield_flagged else 'ok' }}">{{ bp(run.yield_variance_bp) }}</div>{% if run.yield_flagged %}<span class="pill critical">⚠ {{ t('beyond tolerance') }}</span>{% endif %}</div>
+<div class="card kpi"><div class="l">{{ t('Cost per packet') }}</div><div class="v">{{ money(cost.per_packet) }}</div><span class="pill good">margin {{ money(cost.margin) }} · {{ bp(cost.margin_bp, False) }}</span></div></div>
+<h2>{{ t('Planned vs actual consumption') }}</h2>
+<div class="tablewrap"><table><tr><th>{{ t('Material') }}</th><th class="n">{{ t('Planned') }}</th><th class="n">{{ t('Actual') }}</th><th class="n">{{ t('damaged') }}</th><th class="n">{{ t('Variance') }}</th><th>Flag</th><th class="n">Cost (wtd avg)</th></tr>
+{% for l in lines %}<tr><td><b>{{ l.name }}</b></td><td class="n">{{ qty(l.planned_qty_base, l) }}</td><td class="n">{{ qty(l.actual_qty_base, l) }}</td><td class="n">{{ qty(l.wastage_qty_base, l) if l.wastage_qty_base else '' }}</td>
+<td class="n {{ 'flag' if l.flagged }}">{{ bp(l.variance_bp) }}</td><td>{% if l.flagged %}<span class="pill critical">⚠ {{ t('beyond tolerance') }}</span>{% else %}<span class="pill good">✓ {{ t('ok') }}</span>{% endif %}</td><td class="n">{{ money(l.value_paise) }}</td></tr>{% endfor %}
+<tr><th colspan="6">Materials total</th><th class="n">{{ money(run.material_cost_paise) }}</th></tr></table></div>
 {% if run.scrap_g %}<p>Product scrap: {{ run.scrap_g/1000 }} kg</p>{% endif %}
-<div class="grid"><div class="card"><h2 style="margin-top:0">Cost build-up</h2><table>
-<tr><td>Materials (weighted average)</td><td class="n">{{ money(cost.material) }}</td></tr><tr><td>Labour</td><td class="n">{{ money(cost.labour) }}</td></tr>
-<tr><td>Power / gas</td><td class="n">{{ money(cost.power_gas) }}</td></tr><tr><td>Other</td><td class="n">{{ money(cost.other) }}</td></tr>
+<div class="grid"><div class="card"><h2>Cost build-up</h2><table class="plain">
+<tr><td>Materials (weighted average)</td><td class="n">{{ money(cost.material) }}</td></tr><tr><td>{{ t('Labour') }}</td><td class="n">{{ money(cost.labour) }}</td></tr>
+<tr><td>{{ t('Gas / power') }}</td><td class="n">{{ money(cost.power_gas) }}</td></tr><tr><td>{{ t('Other') }}</td><td class="n">{{ money(cost.other) }}</td></tr>
 <tr><td>Share of monthly overheads</td><td class="n">{{ money(cost.allocated) }}</td></tr><tr><th>Total</th><th class="n">{{ money(cost.total) }}</th></tr>
-<tr><td>÷ good packets</td><td class="n">{{ run.actual_output }}</td></tr><tr><th>Cost per packet</th><th class="n">{{ money(cost.per_packet) }}</th></tr>
-<tr><td>Selling price (before tax)</td><td class="n">{{ money(cost.sale_price) }}</td></tr><tr><th>Margin per packet</th><th class="n">{{ money(cost.margin) }}</th></tr></table></div>
-{% if g.user.role in ('production','admin') and run.status=='POSTED' %}<form method="post" class="card"><h2 style="margin-top:0">Add overhead to this run</h2>
-<select name="category"><option value="LABOUR">Labour</option><option value="POWER_GAS">Gas / power</option><option value="OTHER">Other</option></select>
-<label>Amount (₹)</label><input name="amount" required inputmode="decimal"><input type="hidden" name="date" value="{{ run.date }}">
-<p><button name="action" value="overhead">Add</button></p>{% for o in ohs %}<div class="muted">{{ o.category }} {{ money(o.amount_paise) }} ({{ o.date }})</div>{% endfor %}</form>{% endif %}</div>
-<h2>Stock movements posted by this run</h2><table><tr><th>Item</th><th>Type</th><th>Batch</th><th class="n">Qty</th><th class="n">Value</th><th>Note</th></tr>
-{% for m in moves %}<tr><td>{{ m.name }}</td><td>{{ m.move_type }}</td><td>{{ m.batch_no or '' }}</td><td class="n">{{ qty(m.qty_base, m) }}</td><td class="n">{{ money(m.value_paise) }}</td><td>{{ m.note or '' }}</td></tr>{% endfor %}</table>
-{% if g.user.role in ('production','admin') and run.status=='POSTED' %}<details class="card"><summary>Reverse this run (correction)</summary><form method="post">
-<input name="reason" placeholder="Reason" required> <button class="warn" name="action" value="reverse">Reverse</button></form><p class="muted">Runs are never edited in place; reverse and re-enter. Both are in the audit log.</p></details>{% endif %}
+<tr><td>÷ good packets</td><td class="n">{{ run.actual_output }}</td></tr><tr><th>{{ t('Cost per packet') }}</th><th class="n">{{ money(cost.per_packet) }}</th></tr>
+<tr><td>Selling price (before tax)</td><td class="n">{{ money(cost.sale_price) }}</td></tr><tr><th>Margin per packet</th><th class="n ok">{{ money(cost.margin) }}</th></tr></table></div>
+{% if g.user.role in ('production','admin') and run.status=='POSTED' %}<form method="post" class="card"><h2>{{ t('Add overhead to this run') }}</h2>
+<select name="category" style="width:100%"><option value="LABOUR">{{ t('Labour') }}</option><option value="POWER_GAS">{{ t('Gas / power') }}</option><option value="OTHER">{{ t('Other') }}</option></select>
+<label>{{ t('Amount (₹)') }}</label><input name="amount" required inputmode="decimal"><input type="hidden" name="date" value="{{ run.date }}">
+<p><button name="action" value="overhead">{{ icon('plus', 16) }} {{ t('Add') }}</button></p>{% for o in ohs %}<div class="muted">{{ o.category|replace('_',' / ')|lower }} · {{ money(o.amount_paise) }} ({{ o.date }})</div>{% endfor %}</form>{% endif %}</div>
+<h2>Stock movements posted by this run</h2><div class="tablewrap"><table><tr><th>{{ t('Item') }}</th><th>Type</th><th>{{ t('Batch') }}</th><th class="n">{{ t('Qty') }}</th><th class="n">{{ t('Value') }}</th><th>{{ t('Notes') }}</th></tr>
+{% for m in moves %}<tr><td>{{ m.name }}</td><td><span class="badge">{{ m.move_type|replace('_',' ') }}</span></td><td class="muted">{{ m.batch_no or '' }}</td><td class="n">{{ qty(m.qty_base, m) }}</td><td class="n">{{ money(m.value_paise) }}</td><td class="muted">{{ m.note or '' }}</td></tr>{% endfor %}</table></div>
+{% if g.user.role in ('production','admin') and run.status=='POSTED' %}<details class="card"><summary>Reverse this run (correction)</summary><form method="post" class="row">
+<div><input name="reason" placeholder="Reason" required style="width:100%"></div><div style="flex:0"><button class="warn" name="action" value="reverse">Reverse</button></div></form><p class="muted">Runs are never edited in place; reverse and re-enter. Both are in the audit log.</p></details>{% endif %}
 {% endblock %}

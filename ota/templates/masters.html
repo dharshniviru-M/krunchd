@@ -1,19 +1,19 @@
-{% extends 'base.html' %}{% block body %}<h1>Masters</h1>
-<h2>Items &amp; price list</h2><table><tr><th>Code</th><th>Name</th><th>Kind</th><th>Unit</th><th>HSN</th><th class="n">GST %</th><th class="n">Price/pkt</th><th>Carton</th><th>Shelf life</th></tr>
+{% extends 'base.html' %}{% block title %}{{ t('Masters') }}{% endblock %}{% block body %}<div class="page-head"><div><h1>{{ t('Masters') }}</h1><div class="sub">Products, price list, customers and suppliers. Price changes are audit-logged.</div></div></div>
+<h2>Items &amp; price list</h2><div class="tablewrap"><table><tr><th>Code</th><th>Name</th><th>Kind</th><th>Unit</th><th>HSN</th><th class="n">GST %</th><th class="n">Price/pkt</th><th>Carton</th><th>Shelf life</th></tr>
 {% for i in items %}<tr><td>{{ i.code }}</td><td>{{ i.name }}</td><td>{{ i.kind }}</td><td>{{ i.stock_unit }}</td><td>{{ i.hsn or '' }}</td><td class="n">{{ i.gst_rate_bp/100 }}</td>
-<td class="n">{% if i.kind=='FG' %}<form method="post" class="inline"><input type="hidden" name="action" value="price"><input type="hidden" name="item_id" value="{{ i.id }}"><input name="price" value="{{ rupees(i.sale_price_paise or 0) }}" size="6"><button class="sec">Set</button></form>{% endif %}</td>
-<td>{{ i.carton_qty or '' }}</td><td>{{ (i.shelf_life_days ~ ' days') if i.shelf_life_days else '' }}</td></tr>{% endfor %}</table>
+<td class="n">{% if i.kind=='FG' %}<form method="post" class="inline"><input type="hidden" name="action" value="price"><input type="hidden" name="item_id" value="{{ i.id }}"><input name="price" value="{{ rupees(i.sale_price_paise or 0) }}" size="6" style="width:6rem"> <button class="sec" style="padding:.4rem .7rem">Set</button></form>{% endif %}</td>
+<td>{{ i.carton_qty or '' }}</td><td>{{ (i.shelf_life_days ~ ' days') if i.shelf_life_days else '' }}</td></tr>{% endfor %}</table></div>
 <details class="card"><summary>Add item</summary><form method="post"><input type="hidden" name="action" value="item"><div class="row">
 <div><label>Code</label><input name="code" required></div><div><label>Name</label><input name="name" required></div>
 <div><label>Kind</label><select name="kind"><option>RAW</option><option>PACK</option><option>FG</option></select></div>
 <div><label>Stock unit</label><select name="stock_unit"><option>kg</option><option>L</option><option>pcs</option><option>pkt</option></select></div>
 <div><label>HSN</label><input name="hsn"></div><div><label>GST %</label><input name="gst" value="5"></div><div><label>Price/pkt (FG)</label><input name="price"></div>
 <div><label>Net g/pkt</label><input name="pack_g"></div><div><label>Pkts/carton</label><input name="carton_qty"></div><div><label>Shelf life days</label><input name="shelf"></div></div><p><button>Add</button></p></form></details>
-<h2>Customers</h2><table><tr><th>Name</th><th>Type</th><th>GSTIN</th><th>State</th><th>Salesman</th></tr>{% for c in customers %}<tr><td>{{ c.name }}</td><td>{{ c.ctype }}</td><td>{{ c.gstin or 'Unregistered' }}</td><td>{{ c.state_name }} ({{ c.state_code }})</td><td>{{ c.sm or '' }}</td></tr>{% endfor %}</table>
+<h2>Customers</h2><div class="tablewrap"><table><tr><th>Name</th><th>Type</th><th>GSTIN</th><th>State</th><th>Salesman</th></tr>{% for c in customers %}<tr><td>{{ c.name }}</td><td>{{ c.ctype }}</td><td>{{ c.gstin or 'Unregistered' }}</td><td>{{ c.state_name }} ({{ c.state_code }})</td><td>{{ c.sm or '' }}</td></tr>{% endfor %}</table></div>
 <details class="card"><summary>Add customer</summary><form method="post"><input type="hidden" name="action" value="customer"><div class="row">
 <div><label>Name</label><input name="name" required></div><div><label>Type</label><select name="ctype"><option>RETAILER</option><option>DISTRIBUTOR</option></select></div>
 <div><label>GSTIN</label><input name="gstin"></div><div><label>State code</label><input name="state_code" value="33" required></div><div><label>State</label><input name="state_name" value="Tamil Nadu" required></div>
 <div><label>Phone</label><input name="phone"></div><div><label>Salesman</label><select name="salesman_id">{% for s in salesmen %}<option value="{{ s.id }}">{{ s.full_name }}</option>{% endfor %}</select></div></div><p><button>Add</button></p></form></details>
-<h2>Suppliers</h2><table>{% for s in suppliers %}<tr><td>{{ s.name }}</td><td>{{ s.gstin or '' }}</td><td>{{ s.phone or '' }}</td></tr>{% endfor %}</table>
-<details class="card"><summary>Add supplier</summary><form method="post"><input type="hidden" name="action" value="supplier"><input name="name" placeholder="Name" required> <input name="gstin" placeholder="GSTIN"> <input name="state_code" placeholder="State code"> <input name="phone" placeholder="Phone"> <button>Add</button></form></details>
+<h2>Suppliers</h2><div class="tablewrap"><table>{% for s in suppliers %}<tr><td>{{ s.name }}</td><td>{{ s.gstin or '' }}</td><td>{{ s.phone or '' }}</td></tr>{% endfor %}</table></div>
+<details class="card"><summary>Add supplier</summary><form method="post" class="row"><input type="hidden" name="action" value="supplier"><div><input name="name" placeholder="Name" required></div><div><input name="gstin" placeholder="GSTIN"></div><div><input name="state_code" placeholder="State code"></div><div><input name="phone" placeholder="Phone"></div><div style="flex:0"><button>Add</button></div></form></details>
 {% endblock %}

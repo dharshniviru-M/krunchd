@@ -1,4 +1,4 @@
-# Design note — Order-to-Audit
+# Design note — krunchd (Order-to-Audit)
 
 ## 1. Data model
 

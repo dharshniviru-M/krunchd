@@ -1,6 +1,8 @@
-{% extends 'base.html' %}{% block body %}<h1>Orders</h1>
-<p><a href="?status=OPEN" class="btn {{ 'sec' if st!='OPEN' }}">Open</a> <a href="?status=ALL" class="btn {{ 'sec' if st!='ALL' }}">All</a></p>
-<table><tr><th>Order</th><th>Date</th><th>Salesman</th><th>Customer</th><th class="n">Pkts</th><th class="n">Value</th><th>Status</th></tr>
+{% extends 'base.html' %}{% block title %}{{ t('Orders') }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ t('Orders') }}</h1><div class="sub">Approve, invoice and dispatch what the salesmen send in.</div></div>
+<div class="actions pillbar">{% for k,l in [('OPEN','Open'),('SUBMITTED','New'),('ON_HOLD','On hold'),('APPROVED','Approved'),('DISPATCHED','Dispatched'),('ALL','All')] %}
+<a href="?status={{ k }}" class="btn {{ 'sec' if st!=k }}" style="padding:.4rem .8rem">{{ l }}</a>{% endfor %}</div></div>
+<div class="tablewrap"><table><tr><th>Order</th><th>Date</th><th>Salesman</th><th>Customer</th><th class="n">Pkts</th><th class="n">Value</th><th>Status</th></tr>
 {% for o in orders %}<tr><td><a href="{{ url_for('order_detail', oid=o.id) }}">{{ o.number }}</a></td><td>{{ o.date }}</td><td>{{ o.salesman }}</td>
-<td>{{ o.customer }} <span class="muted">{{ o.state_name }}</span></td><td class="n">{{ o.pkts }}</td><td class="n">{{ money(o.value) }}</td>
-<td><span class="badge b-{{ o.status }}">{{ o.status }}</span></td></tr>{% else %}<tr><td colspan="7">No orders</td></tr>{% endfor %}</table>{% endblock %}
+<td>{{ o.customer }} <div class="muted">{{ o.state_name }}</div></td><td class="n">{{ o.pkts }}</td><td class="n">{{ money(o.value) }}</td>
+<td><span class="badge b-{{ o.status }}">{{ o.status|replace('_',' ') }}</span></td></tr>{% else %}<tr><td colspan="7" class="empty-state"><div class="big">📭</div>No orders here</td></tr>{% endfor %}</table></div>{% endblock %}

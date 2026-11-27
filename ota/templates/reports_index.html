@@ -1,4 +1,10 @@
-{% extends 'base.html' %}{% block body %}<h1>Reports for accounts &amp; audit</h1>
-<form class="row card" style="max-width:520px"><div><label>From</label><input type="date" name="from" value="{{ d1 }}"></div><div><label>To</label><input type="date" name="to" value="{{ d2 }}"></div><div><button>Set period</button></div></form>
-<table><tr><th>Report</th><th>Export</th></tr>{% for k,(label,_) in reports.items() %}<tr><td><a href="{{ url_for('report', name=k, **{'from':d1,'to':d2}) }}">{{ label }}</a></td>
-<td>{% for f in ('csv','xlsx','pdf') %}<a href="{{ url_for('report', name=k, format=f, **{'from':d1,'to':d2}) }}">{{ f|upper }}</a> {% endfor %}</td></tr>{% endfor %}</table>{% endblock %}
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ t('Reports') }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ t('Reports') }}</h1><div class="sub">Everything the accountant and auditor ask for at month end. Each exports to CSV, Excel and PDF.</div></div>
+<form class="actions row" style="align-items:end"><div><label>From</label><input type="date" name="from" value="{{ d1 }}"></div><div><label>To</label><input type="date" name="to" value="{{ d2 }}"></div><div style="flex:0"><button class="sec">Set period</button></div></form></div>
+{% set ICONS = {'sales_register':'invoice','sales_by_customer':'users','sales_by_product':'box','gst_summary':'shield','purchase_register':'truck','stock_summary':'box','stock_ledger':'list','production':'factory','cost_per_packet':'rupee','collections':'rupee','outstanding':'alert'} %}
+<div class="grid">{% for k,(label,_) in reports.items() %}<div class="card" style="display:flex;flex-direction:column;gap:.6rem;margin:0">
+<a href="{{ url_for('report', name=k, **{'from':d1,'to':d2}) }}" style="display:flex;align-items:center;gap:.7rem;color:inherit;text-decoration:none"><span class="avatar" style="width:38px;height:38px">{{ icon(ICONS.get(k,'chart'), 18) }}</span><b style="font-size:1rem">{{ label }}</b></a>
+<div class="pillbar">{% for f in ('csv','xlsx','pdf') %}<a class="btn sec" style="padding:.3rem .65rem;font-size:.78rem" href="{{ url_for('report', name=k, format=f, **{'from':d1,'to':d2}) }}">{{ icon('download', 13) }} {{ f|upper }}</a>{% endfor %}</div></div>{% endfor %}
+<div class="card" style="display:flex;flex-direction:column;gap:.6rem;margin:0"><div style="display:flex;align-items:center;gap:.7rem"><span class="avatar" style="width:38px;height:38px">{{ icon('download', 18) }}</span><b style="font-size:1rem">Tally import (Sales vouchers)</b></div>
+<div class="pillbar"><a class="btn sec" style="padding:.3rem .65rem;font-size:.78rem" href="{{ url_for('tally_xml', **{'from':d1,'to':d2}) }}">{{ icon('download', 13) }} XML</a></div></div></div>
+{% endblock %}

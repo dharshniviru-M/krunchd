@@ -123,7 +123,8 @@ def invoice_pdf(conn, invoice_id, title="TAX INVOICE"):
     m = lambda p: fmt_money(p, "Rs. ")
     story = [
         Paragraph(f"<b>{title}</b>" + (" &nbsp; <font color='red'>CANCELLED</font>" if inv["status"] == "CANCELLED" else ""), ss["Title"]),
-        Paragraph(f"<b>{setting(conn, 'company_name')}</b><br/>{setting(conn, 'company_address')}<br/>"
+        Paragraph(f"<font size=16 color='#e0441d'><b>{setting(conn, 'company_name')}</b></font><br/>{setting(conn, 'company_address')}<br/>"
+                  f"{setting(conn, 'company_phone', '') or ''} {setting(conn, 'company_email', '') or ''}<br/>"
                   f"GSTIN: {setting(conn, 'company_gstin')} &nbsp; State: {setting(conn, 'company_state')} "
                   f"({setting(conn, 'company_state_code')})", b),
         Spacer(1, 4 * mm),
@@ -153,7 +154,9 @@ def invoice_pdf(conn, invoice_id, title="TAX INVOICE"):
                            ("FONTSIZE", (0, 0), (-1, -1), 8.5)]))
     story += [t, Spacer(1, 3 * mm),
               Paragraph(f"<b>Invoice total: {m(inv['total_paise'])}</b>", ss["Heading3"]),
-              Paragraph(_amount_in_words(inv["total_paise"]), b), Spacer(1, 10 * mm),
+              Paragraph(_amount_in_words(inv["total_paise"]), b), Spacer(1, 4 * mm),
+              Paragraph(setting(conn, "bank_details", "") or "", b),
+              Paragraph(f"<i>{setting(conn, 'invoice_footer', '') or ''}</i>", b), Spacer(1, 8 * mm),
               Paragraph("Certified that the particulars given above are true and correct. &nbsp;&nbsp; For "
                         f"{setting(conn, 'company_name')} &mdash; Authorised signatory", b)]
     doc.build(story)

@@ -1,13 +1,15 @@
-{% extends 'base.html' %}{% block body %}<h1>Payments &amp; outstanding</h1>
-<div class="grid"><form method="post" class="card"><h2 style="margin-top:0">Record payment</h2>
-<label>Customer</label><select name="customer_id" required>{% for c in customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
-<label>Against invoice (optional)</label><select name="invoice_id"><option value="">On account</option>
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ t('Payments') }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ t('Payments') }}</h1><div class="sub">Record money received and see who still owes.</div></div>
+<div class="actions"><a class="btn sec" href="{{ url_for('report', name='outstanding') }}">Ageing report →</a></div></div>
+<div class="grid"><form method="post" class="card"><h2>Record payment</h2>
+<label>Customer</label><select name="customer_id" required style="width:100%">{% for c in customers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+<label>Against invoice (optional)</label><select name="invoice_id" style="width:100%"><option value="">On account</option>
 {% for i,d in open_inv %}<option value="{{ i.id }}">{{ i.number }} · {{ i.customer }} · due {{ money(d) }}</option>{% endfor %}</select>
-<label>Amount (₹)</label><input name="amount" required inputmode="decimal"><label>Date</label><input type="date" name="date" value="{{ today }}">
-<label>Mode</label><select name="mode"><option>UPI</option><option>CASH</option><option>NEFT</option><option>CHEQUE</option></select>
-<label>Reference</label><input name="reference"><p><button>Save payment</button></p></form>
-<div class="card"><h2 style="margin-top:0">Outstanding by customer</h2><table>{% for c,o in outs %}<tr><td>{{ c.name }}</td><td class="n">{{ money(o) }}</td></tr>{% endfor %}</table>
-<a href="{{ url_for('report', name='outstanding') }}">Ageing report →</a></div></div>
-<h2>Receipts</h2><table><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Invoice</th><th>Mode</th><th>Ref</th><th class="n">Amount</th></tr>
-{% for p in pays %}<tr><td>{{ p.number }}</td><td>{{ p.date }}</td><td>{{ p.customer }}</td><td>{{ p.inv or 'On account' }}</td><td>{{ p.mode }}</td><td>{{ p.reference or '' }}</td><td class="n">{{ money(p.amount_paise) }}</td></tr>{% endfor %}</table>
+<div class="row"><div><label>Amount (₹)</label><input name="amount" required inputmode="decimal"></div><div><label>Date</label><input type="date" name="date" value="{{ today }}"></div></div>
+<div class="row"><div><label>Mode</label><select name="mode"><option>UPI</option><option>CASH</option><option>NEFT</option><option>CHEQUE</option></select></div><div><label>Reference</label><input name="reference"></div></div>
+<p><button>{{ icon('check', 16) }} Save payment</button></p></form>
+<div class="card"><h2>Outstanding by customer</h2><table class="plain">{% for c,o in outs %}<tr><td>{{ c.name }}</td><td class="n">{% if o>0 %}<b class="flag">{{ money(o) }}</b>{% else %}<span class="ok">{{ money(o) }}</span>{% endif %}</td></tr>{% endfor %}</table></div></div>
+<h2>Receipts</h2><div class="tablewrap"><table><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Invoice</th><th>Mode</th><th>Ref</th><th class="n">Amount</th></tr>
+{% for p in pays %}<tr><td>{{ p.number }}</td><td>{{ p.date }}</td><td>{{ p.customer }}</td><td>{{ p.inv or 'On account' }}</td><td>{{ p.mode }}</td><td>{{ p.reference or '' }}</td><td class="n"><b>{{ money(p.amount_paise) }}</b></td></tr>
+{% else %}<tr><td colspan="7" class="muted">No receipts yet</td></tr>{% endfor %}</table></div>
 {% endblock %}

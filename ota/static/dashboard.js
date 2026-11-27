@@ -418,8 +418,8 @@
   function render() {
     const D = state.data; if (!D) return;
     const h = new Date().getHours();
-    $('#hello').textContent = (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ', ' + (window.DASH_USER || '').split(' ')[0];
-    $('#subtitle').textContent = `${D.company} · ${dLong(D.range.from)}${D.range.from !== D.range.to ? ' – ' + dLong(D.range.to) : ''}`;
+    $('#hello').textContent = (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + ', ' + (window.DASH_USER || '');
+    $('#subtitle').textContent = `${dLong(D.range.from)}${D.range.from !== D.range.to ? ' – ' + dLong(D.range.to) : ''}`;
     kpis(D); salesChart(D); pipeline(D); runExplorer(D); stock(D); ageing(D); plan(D); activity(D);
   }
   async function load() {

@@ -59,11 +59,14 @@ def seed(conn):
     init_schema(conn)
     with tx(conn):
         for k, v in {
-            "company_name": "Sri Annapoorna Snacks (demo)",
-            "company_gstin": "33AABCS1234K1Z5",
+            "company_name": "Krunchd Snacks Pvt. Ltd.",
+            "company_gstin": "33AAKCK2026R1Z8",
             "company_state_code": "33",
             "company_state": "Tamil Nadu",
-            "company_address": "12, SIPCOT Industrial Estate, Tiruchirappalli 620015",
+            "company_address": "Plot 12, SIPCOT Industrial Park, Tiruchirappalli 620015",
+            "company_phone": "+91 90000 12345", "company_email": "hello@krunchd.example",
+            "bank_details": "Bank: Example Bank, A/c 0000 0000 0000, IFSC EXMP0000123",
+            "invoice_footer": "Thank you for crunching with us!",
             "variance_tolerance_bp": "300",
         }.items():
             conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)", (k, v))

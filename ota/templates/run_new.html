@@ -1,12 +1,13 @@
-{% extends 'base.html' %}{% block body %}<h1>Production run: {{ product.name }} × {{ batches }} batch</h1>
-<p class="muted">BOM v{{ bom.version }}: {{ bom.batch_output_qty }} packets per batch → <b>expected output {{ planned_output }} packets</b>. Quantities are pre-filled from the BOM; change them to what was actually issued.</p>
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ t('Start a production run') }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ product.name }} × {{ batches }} {{ t('Batches')|lower }}</h1>
+<div class="sub">BOM v{{ bom.version }}: {{ bom.batch_output_qty }} packets per batch → <b>expected output {{ planned_output }} packets</b>. Pre-filled from the BOM; change to what was actually issued.</div></div></div>
 <form method="post"><input type="hidden" name="product_id" value="{{ product.id }}"><input type="hidden" name="batches" value="{{ batches }}">
-<table><tr><th>Material</th><th class="n">Standard (BOM)</th><th class="n">In stock</th><th>Actual issued / consumed</th></tr>
-{% for p in plan %}{% set l = p.line %}{% set it = items[l.item_id] %}<tr><td>{{ l.name }}</td><td class="n">{{ qty(p.planned, it) }}</td><td class="n">{{ qty(p.on_hand, it) }}</td>
-<td>{% if l.basis=='PER_OUTPUT' %}= good packets + damaged: <input name="damaged_{{ l.item_id }}" value="0" size="4"> {{ it.stock_unit }} damaged
-{% else %}<input name="actual_{{ l.item_id }}" value="{{ defaults[l.item_id] }}" size="7" inputmode="decimal">
-<select name="unit_{{ l.item_id }}">{% for u in units[l.item_id] %}<option>{{ u }}</option>{% endfor %}</select>{% endif %}</td></tr>{% endfor %}</table>
-<div class="row card"><div><label>Actual good packets</label><input name="actual_output" required inputmode="numeric" value="{{ planned_output }}"></div>
-<div><label>Product scrap / broken (kg)</label><input name="scrap_kg" value="0" inputmode="decimal"></div>
-<div><label>Date</label><input type="date" name="date" value="{{ today }}"></div><div><label>Notes</label><input name="notes"></div></div>
-<button>Post run</button> <span class="muted">Posting issues materials, adds finished goods with a new batch number, and computes variance.</span></form>{% endblock %}
+<div class="tablewrap"><table><tr><th>{{ t('Material') }}</th><th class="n">{{ t('Standard (BOM)') }}</th><th class="n">{{ t('In stock') }}</th><th>{{ t('Actual issued / consumed') }}</th></tr>
+{% for p in plan %}{% set l = p.line %}{% set it = items[l.item_id] %}<tr><td><b>{{ l.name }}</b></td><td class="n">{{ qty(p.planned, it) }}</td><td class="n">{{ qty(p.on_hand, it) }}</td>
+<td>{% if l.basis=='PER_OUTPUT' %}<span class="muted">= {{ t('good packets + damaged') }}:</span> <input name="damaged_{{ l.item_id }}" value="0" size="4" style="width:5rem"> {{ it.stock_unit }} {{ t('damaged') }}
+{% else %}<input name="actual_{{ l.item_id }}" value="{{ defaults[l.item_id] }}" size="7" inputmode="decimal" style="width:7rem">
+<select name="unit_{{ l.item_id }}">{% for u in units[l.item_id] %}<option>{{ u }}</option>{% endfor %}</select>{% endif %}</td></tr>{% endfor %}</table></div>
+<div class="card"><div class="row"><div><label>{{ t('Actual good packets') }}</label><input name="actual_output" required inputmode="numeric" value="{{ planned_output }}" style="font-size:1.2rem;font-weight:700"></div>
+<div><label>{{ t('Product scrap / broken (kg)') }}</label><input name="scrap_kg" value="0" inputmode="decimal"></div>
+<div><label>{{ t('Date') }}</label><input type="date" name="date" value="{{ today }}"></div><div><label>{{ t('Notes') }}</label><input name="notes"></div></div></div>
+<button style="font-size:1rem;padding:.75rem 1.4rem">{{ icon('check', 17) }} {{ t('Post run') }}</button> <span class="muted">Issues materials, adds finished goods with a new batch number, computes variance.</span></form>{% endblock %}

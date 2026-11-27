@@ -23,7 +23,23 @@
       t += q * p; n += q;
     });
     $('#total').textContent = fmt(t); $('#pkts').textContent = n;
+    document.querySelectorAll('.prod').forEach(r => r.classList.toggle('has', (parseInt(r.querySelector('.qty').value || '0', 10) || 0) > 0));
   }
+  function showLast() {
+    const box = $('#lastord'); if (!box) return;
+    const L = (window.LAST || {})[$('#customer').value];
+    if (!L) { box.hidden = true; return; }
+    box.hidden = false;
+    $('#lastinfo').textContent = L.number + ' · ' + L.date + ' · ' + L.lines.map(l => l.qty + ' × ' + l.name).join(', ');
+  }
+  $('#repeat') && $('#repeat').addEventListener('click', () => {
+    const L = (window.LAST || {})[$('#customer').value]; if (!L) return;
+    document.querySelectorAll('.prod').forEach(r => {
+      const m = L.lines.find(l => String(l.item_id) === r.dataset.id);
+      r.querySelector('.qty').value = m ? m.qty : 0;
+    });
+    recalc(); msg('Filled from ' + L.number + ' — change anything, then submit.');
+  });
   function showQueue() {
     const q = load();
     $('#queue').innerHTML = q.length ? q.map(o => `${o.customer_name}: ${o.lines.reduce((a, l) => a + l.qty, 0)} pkt (saved ${o.saved_at})`).join('<br>') : 'None';
@@ -56,7 +72,7 @@
     const c = r.querySelector('.addctn'); if (c) c.onclick = e => { e.preventDefault(); inp.value = (+inp.value || 0) + (+r.dataset.carton); recalc(); };
     inp.oninput = recalc;
   });
-  $('#customer').onchange = recalc;
+  $('#customer').onchange = () => { recalc(); showLast(); };
 
   $('#submit').onclick = async () => {
     const sel = $('#customer');
@@ -69,7 +85,7 @@
     try {
       if (!navigator.onLine) throw new Error('offline');
       const res = await send(order);
-      if (res.error) msg(res.error, true); else msg('Order ' + res.number + ' submitted to factory ✔');
+      if (res.error) msg(res.error, true); else msg('🎉 Order ' + res.number + ' sent to the factory');
     } catch (e) {
       const q = load(); q.push(order); save(q); showQueue();
       msg('No network - order saved on this phone and will be sent automatically.');
@@ -81,6 +97,6 @@
   window.addEventListener('online', () => { net(); flush(); });
   window.addEventListener('offline', net);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-  net(); recalc(); showQueue(); flush();
+  net(); recalc(); showLast(); showQueue(); flush();
   setInterval(flush, 30000);
 })();

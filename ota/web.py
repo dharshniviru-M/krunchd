@@ -13,25 +13,30 @@ from . import services as S, reports as RP, exporters as EX
 from .db import connect, init_schema
 from .money import fmt_money, fmt_bp, parse_rupees, paise_to_rupees
 from .units import fmt_qty, to_base, units_for, from_base, UnitError
+from .i18n import translate
 
 HOME = {"salesman": "sales_new", "admin": "orders", "production": "runs", "accountant": "reports_index",
         "owner": "dashboard"}
 
-NAV = [  # (endpoint, label, roles)
-    ("dashboard", "Dashboard", {"owner", "admin"}),
-    ("sales_new", "New order", {"salesman"}),
-    ("sales_mine", "My orders", {"salesman"}),
-    ("orders", "Orders", {"admin", "owner"}),
-    ("invoices", "Invoices", {"admin", "accountant", "owner"}),
-    ("payments", "Payments", {"admin"}),
-    ("purchases", "Purchases", {"production", "admin"}),
-    ("runs", "Production", {"production", "admin", "owner"}),
-    ("boms", "BOM", {"production", "admin"}),
-    ("stock", "Stock", {"production", "admin", "accountant", "owner"}),
-    ("masters", "Masters", {"admin"}),
-    ("reports_index", "Reports", {"admin", "accountant", "owner"}),
-    ("audit", "Audit log", {"admin", "accountant", "owner"}),
+NAV = [  # (group, endpoint, label, icon, roles)
+    ("Overview", "dashboard", "Dashboard", "dashboard", {"owner", "admin"}),
+    ("Sell", "sales_new", "New order", "cart", {"salesman"}),
+    ("Sell", "sales_mine", "My orders", "list", {"salesman"}),
+    ("Sell", "orders", "Orders", "orders", {"admin", "owner"}),
+    ("Sell", "invoices", "Invoices", "invoice", {"admin", "accountant", "owner"}),
+    ("Sell", "payments", "Payments", "rupee", {"admin"}),
+    ("Make", "purchases", "Purchases", "truck", {"production", "admin"}),
+    ("Make", "runs", "Production", "factory", {"production", "admin", "owner"}),
+    ("Make", "boms", "Recipes (BOM)", "recipe", {"production", "admin"}),
+    ("Make", "stock", "Stock", "box", {"production", "admin", "accountant", "owner"}),
+    ("Books", "reports_index", "Reports", "chart", {"admin", "accountant", "owner"}),
+    ("Books", "audit", "Audit log", "shield", {"admin", "accountant", "owner"}),
+    ("Admin", "masters", "Masters", "users", {"admin"}),
+    ("Admin", "settings", "Settings", "settings", {"admin"}),
 ]
+SUB_EPS = {"orders": ("order_detail",), "invoices": ("invoice_detail",), "runs": ("run_detail", "run_new"),
+           "reports_index": ("report",)}
+APP_NAME = "krunchd"
 
 
 def create_app(db_path=None):
@@ -58,9 +63,20 @@ def create_app(db_path=None):
 
     @app.context_processor
     def ctx():
-        nav = [(e, l) for e, l, r in NAV if g.get("user") and g.user["role"] in r]
-        return dict(nav=nav, money=fmt_money, bp=fmt_bp, qty=fmt_qty, today=S.today(), rupees=paise_to_rupees,
-                    company=S.setting(db(), "company_name", "") if g.get("user") else "")
+        lang = session.get("lang", "en")
+        nav = []
+        if g.get("user"):
+            pending = 0
+            if g.user["role"] in ("admin", "owner"):
+                pending = db().execute("SELECT COUNT(*) FROM orders WHERE status IN ('SUBMITTED','ON_HOLD')").fetchone()[0]
+            for grp, ep, label, ic, r in NAV:
+                if g.user["role"] in r:
+                    if not nav or nav[-1][0] != grp:
+                        nav.append((grp, []))
+                    nav[-1][1].append((ep, label, ic, pending if ep == "orders" else 0))
+        return dict(nav=nav, sub_eps=SUB_EPS, money=fmt_money, bp=fmt_bp, qty=fmt_qty, today=S.today(),
+                    rupees=paise_to_rupees, lang=lang, t=lambda x: translate(x, lang), app_name=APP_NAME,
+                    company=S.setting(db(), "company_name", ""))
 
     def roles(*allowed):
         def deco(fn):
@@ -132,7 +148,16 @@ def create_app(db_path=None):
         prices = {}
         for cu in customers:
             prices[cu["id"]] = {p["id"]: S.price_for(c, cu["id"], p["id"]) for p in products}
-        return render_template("sales_new.html", customers=customers, products=products, prices=prices)
+        last = {}
+        for cu in customers:
+            o = c.execute("SELECT id, number, date FROM orders WHERE customer_id=? AND status NOT IN ('REJECTED','CANCELLED') ORDER BY id DESC LIMIT 1",
+                          (cu["id"],)).fetchone()
+            if o:
+                last[cu["id"]] = {"number": o["number"], "date": o["date"], "lines": [
+                    {"item_id": l["item_id"], "qty": l["qty"], "name": l["name"]} for l in c.execute(
+                        "SELECT ol.item_id, ol.qty, i.name FROM order_lines ol JOIN items i ON i.id=ol.item_id WHERE order_id=?", (o["id"],))]}
+        return render_template("sales_new.html", customers=customers, products=products, prices=prices, last=last,
+                               preselect=request.args.get("customer", type=int))
 
     @app.route("/api/orders", methods=["POST"])
     @roles("salesman")
@@ -527,6 +552,112 @@ def create_app(db_path=None):
         from .dashboard import build
         return jsonify(build(db(), request.args.get("range", "30d"), request.args.get("today") or None))
 
+
+    # ------------------------------------------------------------ preferences / account
+    @app.route("/lang/<code>")
+    def set_lang(code):
+        session["lang"] = "ta" if code == "ta" else "en"
+        nxt = request.args.get("next") or "/"
+        return redirect(nxt if nxt.startswith("/") else "/")
+
+    @app.route("/account/password", methods=["GET", "POST"])
+    @roles("salesman", "admin", "production", "accountant", "owner")
+    def password():
+        if request.method == "POST":
+            f = request.form
+            if not check_password_hash(g.user["password_hash"], f["current"]):
+                flash("Current password is wrong", "error")
+            elif len(f["new"]) < 6 or f["new"] != f["confirm"]:
+                flash("New password must be at least 6 characters and match the confirmation", "error")
+            else:
+                from werkzeug.security import generate_password_hash
+                db().execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(f["new"]), g.user["id"]))
+                S.audit(db(), g.user["id"], "EDIT", "user_password", g.user["id"])
+                flash("Password changed")
+                return redirect(url_for("home"))
+        return render_template("password.html")
+
+    @app.route("/settings", methods=["GET", "POST"])
+    @roles("admin")
+    def settings():
+        c = db()
+        keys = ["company_name", "company_gstin", "company_address", "company_state", "company_state_code", "company_phone",
+                "company_email", "bank_details", "invoice_footer"]
+        if request.method == "POST":
+            f = request.form
+            old = {k: S.setting(c, k, "") for k in keys + ["variance_tolerance_bp"]}
+            for k in keys:
+                c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)", (k, f.get(k, "").strip()))
+            from decimal import Decimal
+            tol = int(Decimal(f.get("tolerance") or "3") * 100)
+            if not 0 < tol <= 5000:
+                raise S.BusinessError("Tolerance must be between 0 and 50 %")
+            c.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('variance_tolerance_bp',?)", (str(tol),))
+            S.audit(c, g.user["id"], "EDIT", "settings", None, {"old": old, "new": {k: f.get(k) for k in keys}, "tolerance_bp": tol})
+            flash("Settings saved")
+            return redirect(url_for("settings"))
+        vals = {k: S.setting(c, k, "") for k in keys}
+        vals["tolerance"] = int(S.setting(c, "variance_tolerance_bp", "300")) / 100
+        users = c.execute("SELECT id, username, full_name, role, active FROM users ORDER BY role, username").fetchall()
+        return render_template("settings.html", v=vals, users=users)
+
+    # ------------------------------------------------------------ global search (Ctrl+K)
+    @app.route("/api/search")
+    @roles("salesman", "admin", "production", "accountant", "owner")
+    def api_search():
+        c, q, role = db(), request.args.get("q", "").strip(), g.user["role"]
+        like = f"%{q}%"
+        res = []
+        allowed = {e for _, e, _, _, r in NAV if role in r}
+        for grp, ep, label, ic, r in NAV:
+            if role in r and (not q or q.lower() in label.lower()):
+                res.append({"kind": "page", "title": label, "sub": grp, "url": url_for(ep)})
+        if q:
+            if "orders" in allowed:
+                for o in c.execute("""SELECT o.id, o.number, o.status, cu.name FROM orders o JOIN customers cu ON cu.id=o.customer_id
+                                      WHERE o.number LIKE ? OR cu.name LIKE ? ORDER BY o.id DESC LIMIT 6""", (like, like)):
+                    res.append({"kind": "order", "title": o["number"], "sub": f"{o['name']} · {o['status'].lower()}", "url": url_for("order_detail", oid=o["id"])})
+            if "invoices" in allowed:
+                for i in c.execute("""SELECT i.id, i.number, i.total_paise, cu.name FROM invoices i JOIN customers cu ON cu.id=i.customer_id
+                                      WHERE i.number LIKE ? OR cu.name LIKE ? ORDER BY i.id DESC LIMIT 6""", (like, like)):
+                    res.append({"kind": "invoice", "title": i["number"], "sub": f"{i['name']} · {fmt_money(i['total_paise'])}", "url": url_for("invoice_detail", iid=i["id"])})
+            if "runs" in allowed:
+                for r in c.execute("""SELECT r.id, r.number, r.batch_no, r.date FROM production_runs r
+                                      WHERE r.number LIKE ? OR r.batch_no LIKE ? ORDER BY r.id DESC LIMIT 5""", (like, like)):
+                    res.append({"kind": "run", "title": r["number"], "sub": f"batch {r['batch_no']} · {r['date']}", "url": url_for("run_detail", rid=r["id"])})
+            if "stock" in allowed:
+                for it in c.execute("SELECT id, name, code FROM items WHERE name LIKE ? OR code LIKE ? LIMIT 5", (like, like)):
+                    q_, _ = S.balance(c, it["id"])
+                    res.append({"kind": "item", "title": it["name"], "sub": f"on hand {fmt_qty(q_, S.get_item(c, it['id']))}",
+                                "url": url_for("report", name="stock_ledger", item_id=it["id"], **{"from": "2000-01-01"}) if "reports_index" in allowed else url_for("stock")})
+            cust_sql = "SELECT id, name, state_name, gstin FROM customers WHERE (name LIKE ? OR gstin LIKE ?)"
+            args = [like, like]
+            if role == "salesman":
+                cust_sql += " AND salesman_id=?"; args.append(g.user["id"])
+            for cu in c.execute(cust_sql + " LIMIT 5", args):
+                url = url_for("sales_new", customer=cu["id"]) if role == "salesman" else (url_for("payments") if role == "admin" else url_for("home"))
+                res.append({"kind": "customer", "title": cu["name"], "sub": f"{cu['state_name']} · {cu['gstin'] or 'unregistered'}"
+                            + (f" · due {fmt_money(S.customer_outstanding(c, cu['id']))}" if role != "salesman" else ""), "url": url})
+        return jsonify(results=res[:20])
+
+    # ------------------------------------------------------------ integrations
+    @app.route("/invoices/<int:iid>/einvoice.json")
+    @roles("admin", "accountant", "owner")
+    def einvoice_json(iid):
+        from .integrations import einvoice
+        data = einvoice(db(), iid)
+        r = jsonify(data)
+        r.headers["Content-Disposition"] = f"attachment; filename={data['DocDtls']['No'].replace('/', '-')}-einvoice.json"
+        return r
+
+    @app.route("/exports/tally.xml")
+    @roles("admin", "accountant", "owner")
+    def tally_xml():
+        from .integrations import tally_sales_xml
+        d1, d2 = _range()
+        return send_file(io.BytesIO(tally_sales_xml(db(), d1, d2)), mimetype="application/xml",
+                         download_name=f"tally_sales_{d1}_{d2}.xml")
+
     return app
 
 
@@ -540,4 +671,12 @@ def ensure_db(path):
     else:
         conn = connect(path)
         init_schema(conn)
+        # one-time rename for databases created before the krunchd rebrand
+        r = conn.execute("SELECT value FROM settings WHERE key='company_name'").fetchone()
+        if r and r["value"] == "Sri Annapoorna Snacks (demo)":
+            for k, v in {"company_name": "Krunchd Snacks Pvt. Ltd.", "company_gstin": "33AAKCK2026R1Z8",
+                         "company_address": "Plot 12, SIPCOT Industrial Park, Tiruchirappalli 620015",
+                         "company_phone": "+91 90000 12345", "company_email": "hello@krunchd.example",
+                         "invoice_footer": "Thank you for crunching with us!"}.items():
+                conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)", (k, v))
         conn.close()

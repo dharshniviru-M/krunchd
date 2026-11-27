@@ -1,10 +1,10 @@
-{% extends 'base.html' %}{% block body %}<div class="mob" style="max-width:800px">
-<h1>My orders</h1>
-<table><tr><th>Order</th><th>Date</th><th>Customer</th><th class="n">Pkts</th><th class="n">Value</th><th>Status</th></tr>
-{% for o in orders %}<tr><td>{{ o.number }}</td><td>{{ o.date }}</td><td>{{ o.customer }}</td><td class="n">{{ o.pkts }}</td>
-<td class="n">{{ money(o.value) }}</td><td><span class="badge b-{{ o.status }}">{{ o.status|lower }}</span>{% if o.inv %}<br><span class="muted">{{ o.inv }}</span>{% endif %}</td></tr>
-{% else %}<tr><td colspan="6">No orders yet</td></tr>{% endfor %}</table>
-<h2>Customer-wise sales (invoiced)</h2>
-<table><tr><th>Customer</th><th class="n">Invoices</th><th class="n">Packets</th><th class="n">Taxable value</th></tr>
+{% extends 'base.html' %}{% block title %}{{ t('My orders') }}{% endblock %}{% block body %}<div class="mob" style="max-width:860px">
+<div class="page-head"><div><h1>{{ t('My orders') }}</h1><div class="sub">Status updates as the factory approves, invoices and dispatches.</div></div></div>
+<div class="tablewrap"><table><tr><th>Order</th><th>Date</th><th>{{ t('Customer') }}</th><th class="n">Pkts</th><th class="n">Value</th><th>Status</th></tr>
+{% for o in orders %}<tr><td><b>{{ o.number }}</b></td><td>{{ o.date }}</td><td>{{ o.customer }}</td><td class="n">{{ o.pkts }}</td>
+<td class="n">{{ money(o.value) }}</td><td><span class="badge b-{{ o.status }}">{{ o.status|replace('_',' ')|lower }}</span>{% if o.inv %}<div class="muted">{{ o.inv }}</div>{% endif %}</td></tr>
+{% else %}<tr><td colspan="6" class="empty-state">No orders yet — tap <b>New order</b> to book one.</td></tr>{% endfor %}</table></div>
+<h2>{{ t('Customer-wise sales (invoiced)') }}</h2>
+<div class="tablewrap"><table><tr><th>{{ t('Customer') }}</th><th class="n">Invoices</th><th class="n">Packets</th><th class="n">Taxable value</th></tr>
 {% for r in by_customer %}<tr><td>{{ r.name }}</td><td class="n">{{ r.n }}</td><td class="n">{{ r.pkts }}</td><td class="n">{{ money(r.taxable) }}</td></tr>
-{% else %}<tr><td colspan="4">Nothing invoiced yet</td></tr>{% endfor %}</table></div>{% endblock %}
+{% else %}<tr><td colspan="4" class="muted">Nothing invoiced yet</td></tr>{% endfor %}</table></div></div>{% endblock %}

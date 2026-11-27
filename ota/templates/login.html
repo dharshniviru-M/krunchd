@@ -1,4 +1,24 @@
-{% extends 'base.html' %}{% block body %}<div class="card mob" style="margin-top:2rem"><h1>Sign in</h1>
-<form method="post"><label>Username</label><input name="username" autofocus autocapitalize="off" style="width:100%">
-<label>Password</label><input name="password" type="password" style="width:100%"><p><button style="width:100%">Sign in</button></p></form>
-<p class="muted">Demo logins (password = username + 123): salesman_a, salesman_b, admin, production, accountant, owner</p></div>{% endblock %}
+{% extends 'base.html' %}{% block title %}Sign in{% endblock %}
+{% block bare %}{% from '_icons.html' import icon, wordmark %}
+<div class="login">
+  <section class="hero">
+    <div>{{ wordmark(40) }}</div>
+    <h2>From order to audit, <em>no crumbs lost.</em></h2>
+    <p>Salesmen book orders from the road, the floor logs every batch, and the books close themselves: stock, GST, costing and reports in one place.</p>
+    <div class="chips"><span>📱 Orders offline</span><span>🏭 Batch variance</span><span>🧾 GST invoices</span><span>📊 Live costing</span></div>
+  </section>
+  <section class="formside">
+    <form method="post" autocomplete="on">
+      <h1 style="margin-bottom:.3rem">Welcome back 👋</h1>
+      <p class="muted" style="margin-top:0">{{ company }}</p>
+      <label for="u">Username</label><input id="u" name="username" autofocus autocapitalize="off" autocomplete="username" required>
+      <label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required>
+      <button>Sign in {{ icon('logout', 16) }}</button>
+      <details class="testacc"><summary>Test accounts (password = username + 123)</summary>
+        <div class="accs">{% for u in ['admin','owner','production','accountant','salesman_a','salesman_b'] %}<button type="button" data-u="{{ u }}">{{ u.replace('_',' ') }}</button>{% endfor %}</div>
+      </details>
+    </form>
+  </section>
+</div>
+<script>document.querySelectorAll('.accs button').forEach(b=>b.onclick=()=>{u.value=b.dataset.u;p.value=b.dataset.u+'123';p.form.submit();});</script>
+{% endblock %}

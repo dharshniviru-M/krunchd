@@ -1,12 +1,15 @@
-{% extends 'base.html' %}{% block body %}<h1>Purchases / raw-material receipts</h1>
-<form method="post" class="card"><div class="row"><div><label>Supplier</label><select name="supplier_id">{% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
-<div><label>Date</label><input type="date" name="date" value="{{ today }}"></div><div><label>Supplier invoice no.</label><input name="supplier_invoice_no"></div></div>
-<table><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Rate per stock unit (₹)</th><th>Batch</th><th>Expiry</th></tr>
-{% for i in range(3) %}<tr><td><select name="item_{{ i }}" class="itemsel" data-i="{{ i }}"><option value=""></option>{% for it in items %}<option value="{{ it.id }}">{{ it.name }} ({{ it.stock_unit }})</option>{% endfor %}</select></td>
-<td><input name="qty_{{ i }}" size="6" inputmode="decimal"></td><td><select name="unit_{{ i }}" id="unit_{{ i }}"></select></td><td><input name="rate_{{ i }}" size="7" inputmode="decimal"></td>
-<td><input name="batch_{{ i }}" size="8"></td><td><input type="date" name="expiry_{{ i }}"></td></tr>{% endfor %}</table>
-<button>Record purchase</button> <span class="muted">Stock and weighted-average cost update immediately. Rate is before GST (input credit).</span></form>
-<table><tr><th>No.</th><th>Date</th><th>Supplier</th><th>Supplier inv</th><th class="n">Taxable</th><th class="n">GST</th><th class="n">Total</th></tr>
-{% for p in purchases %}<tr><td>{{ p.number }}</td><td>{{ p.date }}</td><td>{{ p.supplier }}</td><td>{{ p.supplier_invoice_no or '' }}</td><td class="n">{{ money(p.taxable_paise) }}</td><td class="n">{{ money(p.tax_paise) }}</td><td class="n">{{ money(p.total_paise) }}</td></tr>{% endfor %}</table>
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ t('Purchases') }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ t('Purchases / raw-material receipts') }}</h1><div class="sub">Stock and weighted-average cost update the moment you save. Rate is before GST (input credit).</div></div></div>
+<form method="post" class="card"><div class="row"><div><label>{{ t('Supplier') }}</label><select name="supplier_id">{% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+<div><label>{{ t('Date') }}</label><input type="date" name="date" value="{{ today }}"></div><div><label>{{ t('Supplier invoice no.') }}</label><input name="supplier_invoice_no"></div></div>
+<table class="plain" style="margin-top:1rem"><tr><th>{{ t('Item') }}</th><th>{{ t('Qty') }}</th><th>{{ t('Unit') }}</th><th>{{ t('Rate per stock unit (₹)') }}</th><th>{{ t('Batch') }}</th><th>{{ t('Expiry') }}</th></tr>
+{% for i in range(3) %}<tr><td><select name="item_{{ i }}" class="itemsel" data-i="{{ i }}" style="width:100%"><option value=""></option>{% for it in items %}<option value="{{ it.id }}">{{ it.name }} ({{ it.stock_unit }})</option>{% endfor %}</select></td>
+<td><input name="qty_{{ i }}" size="6" inputmode="decimal" style="width:6rem"></td><td><select name="unit_{{ i }}" id="unit_{{ i }}"></select></td><td><input name="rate_{{ i }}" size="7" inputmode="decimal" style="width:7rem"></td>
+<td><input name="batch_{{ i }}" size="8" style="width:7rem"></td><td><input type="date" name="expiry_{{ i }}"></td></tr>{% endfor %}</table>
+<button>{{ icon('truck', 16) }} {{ t('Record purchase') }}</button></form>
+<h2>History</h2>
+<div class="tablewrap"><table><tr><th>No.</th><th>{{ t('Date') }}</th><th>{{ t('Supplier') }}</th><th>Supplier inv</th><th class="n">Taxable</th><th class="n">GST</th><th class="n">Total</th></tr>
+{% for p in purchases %}<tr><td><b>{{ p.number }}</b></td><td>{{ p.date }}</td><td>{{ p.supplier }}</td><td>{{ p.supplier_invoice_no or '' }}</td><td class="n">{{ money(p.taxable_paise) }}</td><td class="n">{{ money(p.tax_paise) }}</td><td class="n"><b>{{ money(p.total_paise) }}</b></td></tr>
+{% else %}<tr><td colspan="7" class="muted">No purchases yet</td></tr>{% endfor %}</table></div>
 <script>const U={{ units|tojson }};document.querySelectorAll('.itemsel').forEach(s=>s.onchange=()=>{const u=document.getElementById('unit_'+s.dataset.i);u.innerHTML=(U[s.value]||[]).map(x=>`<option>${x}</option>`).join('')});</script>
 {% endblock %}

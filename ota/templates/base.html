@@ -1,8 +1,44 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{% block title %}Order-to-Audit{% endblock %}</title><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}"><meta name="theme-color" content="#173a5e"></head><body>
-{% if g.user %}<header><span class="brand">{{ company or 'Order-to-Audit' }}</span>
-{% for ep,label in nav %}<a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint==ep }}">{{ label }}</a>{% endfor %}
-<span class="who">{{ g.user.full_name }} ({{ g.user.role }}) · <a href="{{ url_for('logout') }}">Logout</a></span></header>{% endif %}
-<main>{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat,m in msgs %}<div class="flash {{ cat }}">{{ m }}</div>{% endfor %}{% endwith %}
-{% block body %}{% endblock %}</main>{% block scripts %}{% endblock %}</body></html>
+{% from '_icons.html' import icon, logo, wordmark %}<!doctype html>
+<html lang="{{ lang }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}"><meta name="theme-color" content="#14121f"></head>
+<body>
+{% if g.user %}
+<div class="shell">
+  <aside class="side" id="side" aria-label="Main menu">
+    <div class="top"><a href="{{ url_for('home') }}" style="text-decoration:none">{{ wordmark(34) }}</a><div class="co" title="{{ company }}">{{ company }}</div></div>
+    <nav class="nav">
+      {% for grp, items in nav %}<div class="navgrp">{{ t(grp) }}</div>
+        {% for ep, label, ic, cnt in items %}<a href="{{ url_for(ep) }}" class="{{ 'on' if request.endpoint==ep or (request.endpoint in sub_eps.get(ep, ())) }}">{{ icon(ic, 19) }}<span>{{ t(label) }}</span>{% if cnt %}<span class="cnt">{{ cnt }}</span>{% endif %}</a>{% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="foot">
+      <div class="me"><div class="avatar">{{ g.user.full_name[:1] }}</div><div><div class="n">{{ g.user.full_name }}</div><div class="r">{{ t(g.user.role) }}</div></div></div>
+      <div class="row2">
+        <span class="langsw" title="Language"><a href="{{ url_for('set_lang', code='en', next=request.full_path) }}" class="{{ 'on' if lang=='en' }}">EN</a><a href="{{ url_for('set_lang', code='ta', next=request.full_path) }}" class="{{ 'on' if lang=='ta' }}">தமிழ்</a></span>
+        <a href="{{ url_for('password') }}" title="{{ t('Change password') }}">{{ icon('key', 15) }}</a>
+        <a href="{{ url_for('logout') }}" title="{{ t('Logout') }}">{{ icon('logout', 15) }}</a>
+      </div>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="main">
+    <header class="topbar" id="topbar">
+      <button class="hamb" id="hamb" aria-label="Open menu">{{ icon('menu', 22) }}</button>
+      <button class="searchbtn" id="openSearch" type="button">{{ icon('search', 17) }}<span class="t">{{ t('Search orders, invoices, customers…') }}</span><kbd>Ctrl K</kbd></button>
+      <div class="tb-right">{% block topactions %}{% if g.user.role=='salesman' %}<a class="btn" href="{{ url_for('sales_new') }}">{{ icon('plus', 16) }} {{ t('New order') }}</a>{% endif %}{% endblock %}</div>
+    </header>
+    <main class="content">{% block body %}{% endblock %}</main>
+  </div>
+</div>
+<div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Search">
+  <div class="box"><div class="q">{{ icon('search', 20) }}<input id="cmdq" placeholder="{{ t('Type to search…') }}" autocomplete="off"><kbd>Esc</kbd></div>
+  <ul id="cmdres"></ul><div class="hintbar"><span><kbd>↑</kbd> <kbd>↓</kbd> {{ t('move') }}</span><span><kbd>Enter</kbd> {{ t('open') }}</span></div></div>
+</div>
+{% else %}{% block bare %}{% endblock %}{% endif %}
+<div class="toasts" id="toasts" aria-live="polite">{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat,m in msgs %}
+<div class="toast {{ cat }}"><span class="ti">{{ icon('x' if cat=='error' else 'check', 14) }}</span><span>{{ m }}</span><button aria-label="Dismiss">{{ icon('x', 14) }}</button></div>{% endfor %}{% endwith %}</div>
+<script src="{{ url_for('static', filename='app.js') }}?v=3"></script>
+{% block scripts %}{% endblock %}</body></html>

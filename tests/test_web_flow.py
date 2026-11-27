@@ -96,7 +96,7 @@ def test_benchmark_through_ui(app):
                                       "lines": [{"item_id": item["MUR200"], "qty": 120}]}).get_json()["id"]
     login(cl, "admin")
     page = cl.get(f"/orders/{o2}")
-    assert b"SHORT by 32 pkt" in page.data and b"IGST" in page.data
+    assert b"Short by 32 pkt" in page.data and b"IGST" in page.data
     cl.post(f"/orders/{o2}", data={"action": "approve"})
     assert c.execute("SELECT status FROM orders WHERE id=?", (o2,)).fetchone()[0] == "SUBMITTED"
 

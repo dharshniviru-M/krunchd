@@ -1,27 +1,28 @@
-{% extends 'base.html' %}{% block body %}
-<h1>Tax invoice {{ inv.number }} {% if inv.status=='CANCELLED' %}<span class="badge b-CANCELLED">CANCELLED</span>{% endif %}</h1>
-<p class="noprint"><a class="btn" href="{{ url_for('invoice_pdf', iid=inv.id) }}">Download PDF</a>
-<a class="btn sec" target="_blank" href="https://wa.me/{{ ('91'+inv.phone) if inv.phone else '' }}?text={{ share_text|urlencode }}">Share on WhatsApp</a>
-<a class="btn sec" href="mailto:?subject={{ ('Invoice '+inv.number)|urlencode }}&body={{ share_text|urlencode }}">Email</a></p>
-<div class="card">{{ inv.customer }} · GSTIN {{ inv.gstin or 'Unregistered' }} · Place of supply {{ inv.state_name }} ({{ inv.place_of_supply }}) · {{ inv.date }} · FY {{ inv.fy }}</div>
-<table><tr><th>Item</th><th>HSN</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Taxable</th><th class="n">GST %</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">IGST</th></tr>
-{% for l in lines %}<tr><td>{{ l.name }}</td><td>{{ l.hsn }}</td><td class="n">{{ l.qty }} pkt</td><td class="n">{{ money(l.rate_paise) }}</td><td class="n">{{ money(l.taxable_paise) }}</td>
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ inv.number }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>Tax invoice {{ inv.number }} {% if inv.status=='CANCELLED' %}<span class="badge b-CANCELLED">cancelled</span>{% endif %}</h1>
+<div class="sub">{{ inv.customer }} · GSTIN {{ inv.gstin or 'Unregistered' }} · Place of supply {{ inv.state_name }} ({{ inv.place_of_supply }}) · {{ inv.date }} · FY {{ inv.fy }}</div></div>
+<div class="actions noprint"><a class="btn" href="{{ url_for('invoice_pdf', iid=inv.id) }}">{{ icon('download', 16) }} PDF</a>
+<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/{{ ('91'+inv.phone) if inv.phone else '' }}?text={{ share_text|urlencode }}">WhatsApp</a>
+<a class="btn sec" href="mailto:?subject={{ ('Invoice '+inv.number)|urlencode }}&body={{ share_text|urlencode }}">Email</a>
+<a class="btn sec" href="{{ url_for('einvoice_json', iid=inv.id) }}">e-Invoice JSON</a></div></div>
+<div class="tablewrap"><table><tr><th>Item</th><th>HSN</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Taxable</th><th class="n">GST %</th><th class="n">CGST</th><th class="n">SGST</th><th class="n">IGST</th></tr>
+{% for l in lines %}<tr><td><b>{{ l.name }}</b></td><td>{{ l.hsn }}</td><td class="n">{{ l.qty }} pkt</td><td class="n">{{ money(l.rate_paise) }}</td><td class="n">{{ money(l.taxable_paise) }}</td>
 <td class="n">{{ l.gst_rate_bp/100 }}</td><td class="n">{{ money(l.cgst_paise) }}</td><td class="n">{{ money(l.sgst_paise) }}</td><td class="n">{{ money(l.igst_paise) }}</td></tr>{% endfor %}
 <tr><th colspan="4">Total</th><th class="n">{{ money(inv.taxable_paise) }}</th><th></th><th class="n">{{ money(inv.cgst_paise) }}</th><th class="n">{{ money(inv.sgst_paise) }}</th><th class="n">{{ money(inv.igst_paise) }}</th></tr>
-<tr><th colspan="8">Invoice value</th><th class="n">{{ money(inv.total_paise) }}</th></tr></table>
+<tr><td colspan="8" style="font-size:1.05rem"><b>Invoice value</b></td><td class="n" style="font-size:1.15rem"><b>{{ money(inv.total_paise) }}</b></td></tr></table></div>
 <div class="grid">
-<div class="card"><h2 style="margin-top:0">Dispatch</h2>
-{% if inv.dispatched_on %}<p class="ok">Dispatched on {{ inv.dispatched_on }} {{ inv.vehicle_no or '' }}</p>
-<table><tr><th>Batch</th><th>Expiry</th><th class="n">Qty out</th><th class="n">Cost value</th></tr>{% for m in moves %}<tr><td>{{ m.batch_no }}</td><td>{{ m.expiry_date or '' }}</td><td class="n">{{ -m.qty_base }}</td><td class="n">{{ money(-m.value_paise) }}</td></tr>{% endfor %}</table>
+<div class="card"><h2>{{ icon('truck', 18) }} Dispatch</h2>
+{% if inv.dispatched_on %}<p class="ok">✓ Dispatched on {{ inv.dispatched_on }} {{ inv.vehicle_no or '' }}</p>
+<table class="plain"><tr><th>Batch</th><th>Expiry</th><th class="n">Qty out</th><th class="n">Cost value</th></tr>{% for m in moves %}<tr><td>{{ m.batch_no }}</td><td>{{ m.expiry_date or '' }}</td><td class="n">{{ -m.qty_base }}</td><td class="n">{{ money(-m.value_paise) }}</td></tr>{% endfor %}</table>
 <p class="muted">Batches picked first-expiry-first-out.</p>
-{% elif inv.status=='POSTED' and g.user.role=='admin' %}<form method="post"><label>Date</label><input type="date" name="date" value="{{ today }}">
-<label>Vehicle no.</label><input name="vehicle_no" placeholder="TN45AB1234"><p><button name="action" value="dispatch">Record dispatch (reduce FG stock)</button></p></form>{% else %}Not dispatched{% endif %}</div>
-<div class="card"><h2 style="margin-top:0">Payments</h2>
-{% for p in pays %}<div>{{ p.number }} · {{ p.date }} · {{ p.mode }} · {{ money(p.amount_paise) }}</div>{% else %}<div class="muted">None</div>{% endfor %}
-{% for c in cns %}<div class="flag">Credit note {{ c.number }} · {{ c.date }} · {{ money(c.total_paise) }} · {{ c.reason }}</div>{% endfor %}
-<p><b>Balance due: {{ money(due) }}</b></p>{% if g.user.role=='admin' and due>0 %}<a href="{{ url_for('payments') }}">Record payment →</a>{% endif %}</div>
+{% elif inv.status=='POSTED' and g.user.role=='admin' %}<form method="post"><div class="row"><div><label>Date</label><input type="date" name="date" value="{{ today }}"></div>
+<div><label>Vehicle no.</label><input name="vehicle_no" placeholder="TN45AB1234"></div></div><p><button name="action" value="dispatch">{{ icon('truck', 16) }} Record dispatch</button></p></form>{% else %}<p class="muted">Not dispatched</p>{% endif %}</div>
+<div class="card"><h2>{{ icon('rupee', 18) }} Payments</h2>
+{% for p in pays %}<div style="display:flex;justify-content:space-between;padding:.3rem 0;border-bottom:1px solid var(--line2)"><span>{{ p.number }} · {{ p.date }} · {{ p.mode }}</span><b>{{ money(p.amount_paise) }}</b></div>{% else %}<div class="muted">None yet</div>{% endfor %}
+{% for c in cns %}<p class="flag">Credit note {{ c.number }} · {{ c.date }} · {{ money(c.total_paise) }} · {{ c.reason }}</p>{% endfor %}
+<p style="font-size:1.1rem">Balance due: <b class="{{ 'flag' if due>0 else 'ok' }}">{{ money(due) }}</b></p>{% if g.user.role=='admin' and due>0 %}<a class="btn sec" href="{{ url_for('payments') }}">Record payment →</a>{% endif %}</div>
 </div>
-{% if inv.status=='POSTED' and g.user.role=='admin' %}<details class="card"><summary>Cancel invoice (issues credit note)</summary>
-<form method="post"><input name="reason" placeholder="Reason" required> <button class="warn" name="action" value="cancel">Cancel with credit note</button></form>
+{% if inv.status=='POSTED' and g.user.role=='admin' %}<details class="card noprint"><summary>Cancel invoice (issues a credit note)</summary>
+<form method="post" class="row"><div><input name="reason" placeholder="Reason" required style="width:100%"></div><div style="flex:0"><button class="warn" name="action" value="cancel">Cancel with credit note</button></div></form>
 <p class="muted">Posted invoices are never deleted. A credit note reverses tax and receivable; dispatched goods return to stock.</p></details>{% endif %}
 {% endblock %}

@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}Settings{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ t('Settings') }}</h1><div class="sub">Company details print on every invoice. Changes are written to the audit log.</div></div></div>
+<form method="post">
+<div class="grid">
+ <div class="card"><h2>Company</h2>
+  <label>Company name</label><input name="company_name" value="{{ v.company_name }}" required style="width:100%">
+  <label>GSTIN</label><input name="company_gstin" value="{{ v.company_gstin }}" maxlength="15" style="width:100%">
+  <label>Address</label><textarea name="company_address" rows="2" style="width:100%">{{ v.company_address }}</textarea>
+  <div class="row"><div><label>State</label><input name="company_state" value="{{ v.company_state }}"></div><div><label>State code</label><input name="company_state_code" value="{{ v.company_state_code }}" maxlength="2"></div></div>
+  <div class="row"><div><label>Phone</label><input name="company_phone" value="{{ v.company_phone }}"></div><div><label>Email</label><input name="company_email" value="{{ v.company_email }}"></div></div>
+ </div>
+ <div class="card"><h2>Invoice &amp; production</h2>
+  <label>Bank details (printed on invoice)</label><textarea name="bank_details" rows="2" style="width:100%">{{ v.bank_details }}</textarea>
+  <label>Invoice footer note</label><input name="invoice_footer" value="{{ v.invoice_footer }}" style="width:100%">
+  <label>Variance tolerance (%)</label><input name="tolerance" value="{{ v.tolerance }}" inputmode="decimal" style="width:8rem">
+  <p class="muted">Production lines and yield beyond this ± % are flagged. Existing runs keep the tolerance they were posted with.</p>
+ </div>
+</div>
+<p><button>{{ icon('check', 16) }} Save settings</button></p>
+</form>
+<h2>Users</h2>
+<div class="tablewrap"><table><tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th></tr>
+{% for u in users %}<tr><td>{{ u.username }}</td><td>{{ u.full_name }}</td><td>{{ t(u.role) }}</td><td>{% if u.active %}<span class="pill good">active</span>{% else %}<span class="pill critical">disabled</span>{% endif %}</td></tr>{% endfor %}</table></div>
+<h2>Exports</h2>
+<div class="card"><p style="margin-top:0">Tally import file (Sales vouchers) for this month: <a class="btn sec" href="{{ url_for('tally_xml') }}">{{ icon('download', 16) }} Tally XML</a></p>
+<p class="muted" style="margin-bottom:0">E-invoice JSON is on every invoice page.</p></div>
+{% endblock %}

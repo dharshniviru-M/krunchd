@@ -1,4 +1,4 @@
-"""python run.py  -> http://localhost:8000  (creates + seeds ota.db on first start)"""
+"""krunchd: python run.py  -> http://localhost:8000  (creates + seeds ota.db on first start)"""
 import os
 from ota.web import create_app, ensure_db
 

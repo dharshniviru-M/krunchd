@@ -1,6 +1,11 @@
-# Order-to-Audit — small snack factory, salesman order → monthly auditor report
+<p align="center"><img src="ota/static/favicon.svg" width="72" alt=""></p>
 
-Working prototype for the NIT Trichy CDI internship problem. One system where every
+# krunchd — from order to audit, no crumbs lost
+
+A small snack factory's whole loop in one app: the salesman's order on the road → approval → GST invoice → dispatch,
+the production floor's BOM and batch → stock, cost per packet → the accountant's monthly reports.
+
+Working prototype for the NIT Trichy CDI internship problem ("Order-to-Audit"). One system where every
 transaction is entered once at its source and flows into stock, production, costing and
 accounts. The **production loop (BOM, planned vs actual, variance, cost per packet)** is
 built first and tested hardest, because it carries the most weight.
@@ -21,7 +26,7 @@ python seed.py --reset
 # Run the whole section-5 benchmark as a script and print every checked number
 python benchmark.py
 
-# Tests (stock maths, GST maths, units, full benchmark via the UI, role access)
+# Tests (stock maths, GST maths, units, full benchmark via the UI, role access, search, Tally, e-invoice)
 pytest
 ```
 
@@ -62,7 +67,10 @@ ota/units.py       kg/g, L/ml, pcs, pkt, carton conversion to integer base units
 ota/services.py    all business logic (stock ledger, purchase, BOM, production, sales, GST, payments, costing)
 ota/reports.py     monthly audit reports (one object -> HTML / CSV / Excel / PDF)
 ota/exporters.py   CSV, Excel, PDF writers + GST invoice PDF
-ota/web.py         Flask routes, role checks
+ota/web.py         Flask routes, role checks, search, settings
+ota/dashboard.py   data for the interactive dashboard
+ota/integrations.py Tally XML + GST e-invoice JSON
+ota/i18n.py        English -> Tamil labels
 ota/templates/     screens;  ota/static/sales.js + sw.js = offline order capture
 seed.py            section-5 master data + opening stock
 benchmark.py       runs section 5 end to end and prints results
@@ -98,6 +106,17 @@ DESIGN.md          design note (data model, stock & BOM computation, costing)
 - [x] Batch and expiry tracking: every run creates a batch number + expiry (shelf life); dispatch picks batches **first-expiry-first-out**
 - [x] Reorder levels and low-stock alerts for raw materials
 - [x] Production planning from pending orders ("Distributor B: make 1 batch")
+
+**More features**
+
+- [x] **Ctrl + K global search** — orders, invoices, runs/batches, items and customers, filtered by role (a salesman only finds his own customers)
+- [x] **Tamil / English toggle** (தமிழ்) for menus and the floor-staff screens: production run entry, purchases, stock, salesman order
+- [x] **Repeat last order** for salesmen: one tap fills the shop's previous order
+- [x] **Tally XML export** of sales vouchers (party Dr, sales Cr, CGST/SGST/IGST Cr; debits = credits, tested)
+- [x] **GST e-invoice JSON** (INV-01 v1.1 shape) per invoice, ready for a GSP/IRP
+- [x] **Settings page**: company name, GSTIN, address, bank details & footer printed on the invoice, variance tolerance %; every change audit-logged
+- [x] **Change password** for every user
+- [x] Redesigned UI: sidebar with icons, toasts, mobile drawer, installable as a phone app (PWA manifest + service worker)
 
 **Also built (requirement §7):** invoices are cancelled only through credit notes (stock comes back, receivable and GST reverse); production runs are corrected by a reversal, never edited; append-only audit log of every create/edit/approve/cancel/reverse with user and time.
 
@@ -168,8 +187,7 @@ carried by the good packets, which is what makes the true cost per *sellable* pa
 - No partial dispatch or sales returns other than full cancellation by credit note.
 - No WIP stage (runs are same-day: issue → output).
 - Offline mode covers order capture only (not browsing order status offline). Order dates are the phone's date.
-- No Tally XML / e-invoice JSON export yet; reports export to Excel/CSV which Tally can import.
-- Tamil interface for floor staff not built.
+- Tally XML and e-invoice JSON are generated, not pushed (no live Tally / IRP connection).
 - SQLite with one gunicorn worker is fine for ~15 users; for more, switch to PostgreSQL.
 - Passwords are hashed (werkzeug); no password-change screen, no HTTPS setup (expected behind a reverse proxy).
 
@@ -187,10 +205,16 @@ carried by the good packets, which is what makes the true cost per *sellable* pa
 
 ## Screenshots
 
-| Salesman (mobile) | Production run variance & cost |
+| Sign in | Salesman on a phone (repeat last order) |
 | --- | --- |
-| ![](docs/screenshots/salesman-mobile.png) | ![](docs/screenshots/production-run.png) |
-| **Order with shortage (Distributor B)** | **Interactive owner dashboard** |
-| ![](docs/screenshots/order-shortage.png) | ![](docs/screenshots/owner-dashboard.png) |
+| ![](docs/screenshots/login.png) | ![](docs/screenshots/salesman-mobile.png) |
+| **Production run: variance & cost** | **Order with shortage (Distributor B)** |
+| ![](docs/screenshots/production-run.png) | ![](docs/screenshots/order-shortage.png) |
+| **Ctrl + K search** | **Tamil floor screen** |
+| ![](docs/screenshots/search.png) | ![](docs/screenshots/tamil-production.png) |
+
+**Interactive owner dashboard (benchmark data)**
+
+![](docs/screenshots/owner-dashboard.png)
 
 ![Dashboard with 7 weeks of demo data](docs/screenshots/owner-dashboard-demo-data.png)

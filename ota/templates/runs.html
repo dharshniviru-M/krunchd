@@ -1,13 +1,16 @@
-{% extends 'base.html' %}{% block body %}<h1>Production</h1>
-<div class="grid">{% if g.user.role=='production' %}<form class="card" action="{{ url_for('run_new') }}"><h2 style="margin-top:0">Start a production run</h2>
-<label>Product</label><select name="product_id">{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
-<label>Batches</label><input name="batches" value="1" size="4" inputmode="decimal"><p><button>Next: enter actuals →</button></p></form>
-<form class="card" method="post" action="{{ url_for('monthly_overhead') }}"><h2 style="margin-top:0">Monthly overhead (not tied to one run)</h2>
-<label>Category</label><select name="category"><option value="LABOUR">Labour</option><option value="POWER_GAS">Power / gas</option><option value="OTHER">Other</option></select>
-<label>Amount (₹)</label><input name="amount" required><label>Date</label><input type="date" name="date" value="{{ today }}"><p><button class="sec">Add</button></p></form>{% endif %}
-<div class="card"><h2 style="margin-top:0">Plan from pending orders</h2>{% for p in plan %}<div>{{ p.item.name }}: pending {{ p.pending }}, on hand {{ p.on_hand }} →
-{% if p.short %}<b class="flag">make {{ p.batches }} batch(es)</b> (short {{ p.short }}){% else %}<span class="ok">covered</span>{% endif %}</div>{% else %}<span class="muted">No pending orders</span>{% endfor %}</div></div>
-<table><tr><th>Run</th><th>Date</th><th>Product</th><th>Batch no.</th><th class="n">Planned</th><th class="n">Actual</th><th class="n">Yield var.</th><th>Alerts</th><th class="n">Material cost</th><th>Status</th></tr>
-{% for r in runs %}<tr><td><a href="{{ url_for('run_detail', rid=r.id) }}">{{ r.number }}</a></td><td>{{ r.date }}</td><td>{{ r.product }}</td><td>{{ r.batch_no }}</td><td class="n">{{ r.planned_output }}</td><td class="n">{{ r.actual_output }}</td>
-<td class="n {{ 'flag' if r.yield_flagged }}">{{ bp(r.yield_variance_bp) }}</td><td>{% set n = flags[r.id] + r.yield_flagged %}{% if n %}<span class="flag">{{ n }} flagged</span>{% else %}<span class="ok">ok</span>{% endif %}</td>
-<td class="n">{{ money(r.material_cost_paise) }}</td><td><span class="badge b-{{ r.status }}">{{ r.status }}</span></td></tr>{% else %}<tr><td colspan="10">No runs yet</td></tr>{% endfor %}</table>{% endblock %}
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}{{ t('Production') }}{% endblock %}{% block body %}
+<div class="page-head"><div><h1>{{ t('Production') }}</h1><div class="sub">Every run issues materials at weighted-average cost and adds finished goods with a batch number.</div></div></div>
+<div class="grid">{% if g.user.role=='production' %}<form class="card" action="{{ url_for('run_new') }}"><h2>{{ icon('factory', 18) }} {{ t('Start a production run') }}</h2>
+<label>{{ t('Product') }}</label><select name="product_id" style="width:100%">{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+<label>{{ t('Batches') }}</label><input name="batches" value="1" size="4" inputmode="decimal" style="width:6rem"><p><button>{{ t('Next: enter actuals →') }}</button></p></form>
+<form class="card" method="post" action="{{ url_for('monthly_overhead') }}"><h2>{{ t('Monthly overhead (not tied to one run)') }}</h2>
+<label>Category</label><select name="category" style="width:100%"><option value="LABOUR">{{ t('Labour') }}</option><option value="POWER_GAS">{{ t('Gas / power') }}</option><option value="OTHER">{{ t('Other') }}</option></select>
+<div class="row"><div><label>{{ t('Amount (₹)') }}</label><input name="amount" required></div><div><label>{{ t('Date') }}</label><input type="date" name="date" value="{{ today }}"></div></div><p><button class="sec">{{ t('Add') }}</button></p></form>{% endif %}
+<div class="card"><h2>{{ t('Plan from pending orders') }}</h2>{% for p in plan %}<div style="display:flex;align-items:center;gap:.7rem;padding:.4rem 0"><b>{{ p.item.name }}</b>
+{% if p.short %}<span class="pill critical">make {{ p.batches }} batch(es)</span><span class="muted">short {{ p.short }}</span>{% else %}<span class="pill good">✓ covered</span>{% endif %}</div>
+<div class="muted">pending {{ p.pending }} · on hand {{ p.on_hand }}</div>{% else %}<span class="muted">No pending orders</span>{% endfor %}</div></div>
+<h2>Runs</h2>
+<div class="tablewrap"><table><tr><th>Run</th><th>{{ t('Date') }}</th><th>{{ t('Product') }}</th><th>{{ t('Batch') }}</th><th class="n">{{ t('Planned') }}</th><th class="n">{{ t('Actual') }}</th><th class="n">{{ t('Yield variance') }}</th><th>Alerts</th><th class="n">Material cost</th><th>Status</th></tr>
+{% for r in runs %}<tr><td><a href="{{ url_for('run_detail', rid=r.id) }}">{{ r.number }}</a></td><td>{{ r.date }}</td><td>{{ r.product }}</td><td class="muted">{{ r.batch_no }}</td><td class="n">{{ r.planned_output }}</td><td class="n">{{ r.actual_output }}</td>
+<td class="n {{ 'flag' if r.yield_flagged }}">{{ bp(r.yield_variance_bp) }}</td><td>{% set n = flags[r.id] + r.yield_flagged %}{% if n %}<span class="pill critical">⚠ {{ n }} flagged</span>{% else %}<span class="pill good">✓ ok</span>{% endif %}</td>
+<td class="n">{{ money(r.material_cost_paise) }}</td><td><span class="badge b-{{ r.status }}">{{ r.status }}</span></td></tr>{% else %}<tr><td colspan="10" class="empty-state"><div class="big">🏭</div>No runs yet</td></tr>{% endfor %}</table></div>{% endblock %}
