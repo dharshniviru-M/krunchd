@@ -12,6 +12,6 @@ echo Installing packages (first time takes 1-2 minutes)...
 echo.
 echo App starting... browser will open at http://localhost:8000
 echo Login: admin / admin123   (DO NOT close this window while using the app)
-start "" http://localhost:8000
+start "" /min cmd /c "timeout /t 5 >nul & start http://localhost:8000"
 %PY% run.py
 pause
