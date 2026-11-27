@@ -176,3 +176,11 @@ carried by the good packets, which is what makes the true cost per *sellable* pa
 7. Admin → **Payments** → Retailer A, INV/2026-27/0001, ₹4,000 → outstanding ₹3,875.
 8. Login `production` → the run → add Labour ₹1,200 and Gas/power ₹600 → cost ₹31.14/packet.
 9. Login `accountant` → **Reports** → each report → CSV/Excel/PDF. Login `owner` → dashboard.
+
+## Screenshots
+
+| Salesman (mobile) | Production run variance & cost |
+| --- | --- |
+| ![](docs/screenshots/salesman-mobile.png) | ![](docs/screenshots/production-run.png) |
+| **Order with shortage (Distributor B)** | **Owner dashboard** |
+| ![](docs/screenshots/order-shortage.png) | ![](docs/screenshots/owner-dashboard.png) |
